@@ -388,7 +388,7 @@ We investigated three weak answers and improved the system prompt to encourage m
 ## Check Your Understanding 
 ---
 
-**Member 1- Mahum Junaid**
+### **Member 1- Mahum Junaid**
 
 **1. Why does RAG beat pasting all documents into the system prompt?**
 
@@ -434,7 +434,7 @@ I would investigate the generation stage. Since the correct passage was retrieve
 
 Access permissions should be checked before retrieving documents. Prompt instructions are not a reliable security mechanism because the model may fail to follow them. Filtering ensures that unauthorized documents never enter the LLM's context.
 
-**Member 2 - Alisha Khan**
+### **Member 2 - Alisha Khan**
 
 **1. Why does RAG beat pasting all documents into the system prompt?**
 
