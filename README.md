@@ -386,8 +386,10 @@ We investigated three weak answers and improved the system prompt to encourage m
 **Key takeaway:** RAG requires both relevant retrieval and grounded generation. Our Week 10 work established the document-based question-answering foundation for SkillPath AI.
 
 ## Check Your Understanding 
+---
 
-Member 1- Mahum Junaid
+**Member 1- Mahum Junaid**
+
 **1. Why does RAG beat pasting all documents into the system prompt?**
 
 RAG searches the document collection and retrieves only the passages relevant to the user's question. This reduces token usage, saves processing cost, and provides focused context to the LLM, making answers easier to ground in source documents.
@@ -432,7 +434,7 @@ I would investigate the generation stage. Since the correct passage was retrieve
 
 Access permissions should be checked before retrieving documents. Prompt instructions are not a reliable security mechanism because the model may fail to follow them. Filtering ensures that unauthorized documents never enter the LLM's context.
 
-Member 2 - Alisha Khan
+**Member 2 - Alisha Khan**
 
 **1. Why does RAG beat pasting all documents into the system prompt?**
 
