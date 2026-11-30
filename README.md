@@ -320,6 +320,168 @@ The results suggest that a structured, evidence-based prompt is a promising foun
 6. **Why wrap user text in tags, and what does a canary detect?**
    Tags help distinguish the user's question from the system's instructions. A canary is a secret marker used to detect whether hidden instructions have been exposed.
 ---
+
+# Week 10 — Retrieval-Augmented Generation (RAG)
+
+This week, we built a RAG pipeline to help SkillPath AI answer career-related questions using information from documents rather than relying entirely on an LLM's internal knowledge.
+
+### What We Built
+
+- Processed career-related PDFs and divided them into searchable text chunks.
+- Generated 384-dimensional embeddings using `paraphrase-multilingual-MiniLM-L12-v2`.
+- Implemented Dense, BM25, and Hybrid (RRF) retrieval.
+- Experimented with ChromaDB for vector storage and filtered search.
+- Integrated Groq (`openai/gpt-oss-120b`) for answer generation.
+- Added source citations and JSON-based responses, including refusal handling for questions outside the documents.
+
+### Experiment Setup
+
+| Parameter | Configuration |
+|---|---|
+| Main retrieval documents | 2 career-related PDFs |
+| Original chunk size | 800 characters |
+| Chunk overlap | 150 characters |
+| Indexed chunks | 667 |
+| Embedding dimensions | 384 |
+| Retrieval top-k | 4 |
+| Evaluation questions | 33 (28 answerable, 5 unanswerable) |
+
+### Results
+
+**1. Retrieval comparison**
+
+| Method | Recall@4 | MRR |
+|---|---:|---:|
+| Dense | 0.964 | 0.881 |
+| BM25 | 1.000 | 0.881 |
+| Hybrid | **1.000** | **0.914** |
+
+Hybrid retrieval achieved the highest MRR, so we selected it for our RAG pipeline.
+
+**2. Chunk-size experiment**
+
+| Chunk size | Chunks | Recall@2 | MRR |
+|---|---:|---:|---:|
+| 300 | 1,588 | 0.964 | 0.893 |
+| 800 | 673 | 0.964 | 0.929 |
+| 1500 | 389 | 0.964 | 0.929 |
+
+We retained 800 characters because it achieved the same retrieval metrics as 1500-character chunks while keeping passages more focused.
+
+**3. Generation evaluation**
+
+| Metric | Result |
+|---|---:|
+| Valid JSON | 100% (33/33) |
+| Fact accuracy | 50% (14/28) |
+| Correct-source citations | 85.71% (24/28) |
+| Correct refusals | 100% (5/5) |
+
+### What We Learned
+
+Our experiments showed that good retrieval does not automatically guarantee good answers. Even when the expected source document was retrieved, the LLM sometimes produced incomplete explanations or selected citations that did not fully support its claims.
+
+We investigated three weak answers and improved the system prompt to encourage more direct, evidence-based responses and relevant citations. The reruns improved some answers, although the resume-related answer still needed better supporting evidence.
+
+**Key takeaway:** RAG requires both relevant retrieval and grounded generation. Our Week 10 work established the document-based question-answering foundation for SkillPath AI.
+
+## Check Your Understanding 
+
+Member 1- Mahum Junaid
+**1. Why does RAG beat pasting all documents into the system prompt?**
+
+RAG searches the document collection and retrieves only the passages relevant to the user's question. This reduces token usage, saves processing cost, and provides focused context to the LLM, making answers easier to ground in source documents.
+
+**2. How much memory do 384-dimensional float32 embeddings for 50,000 chunks need?**
+
+Each float32 value requires 4 bytes.
+
+Memory = 50,000 × 384 × 4 = 76,800,000 bytes.
+
+Therefore, the embeddings require approximately **76.8 MB (73.24 MiB)**.
+
+**3. A term appears in 1 of 1,000 chunks. Compute its BM25 IDF.**
+
+Using the standard BM25 IDF formula:
+
+IDF = ln((N - df + 0.5) / (df + 0.5))
+
+Substituting N = 1000 and df = 1:
+
+IDF = ln(999.5 / 1.5)
+
+IDF = ln(666.33) ≈ **6.50**
+
+The high IDF indicates that the term is rare in the document collection.
+
+**4. Gold passage ranks for five questions: 2, 1, not retrieved, 4, 1. Compute Recall@3 and MRR.**
+
+The gold passage appears within the top three for three questions: ranks 2, 1, and 1.
+
+Recall@3 = 3/5 = **0.60 (60%)**
+
+MRR = (1/2 + 1 + 0 + 1/4 + 1) / 5
+
+MRR = 2.75/5 = **0.55**
+
+**5. An answer is wrong but its gold passage was ranked first. Do you fix retrieval or generation?**
+
+I would investigate the generation stage. Since the correct passage was retrieved at rank one, the retrieval system is performing correctly. The issue is likely that the LLM misunderstood the passage or generated an unsupported answer.
+
+**6. Why should permissions be enforced by filtering the search, not by instructions in the prompt?**
+
+Access permissions should be checked before retrieving documents. Prompt instructions are not a reliable security mechanism because the model may fail to follow them. Filtering ensures that unauthorized documents never enter the LLM's context.
+
+Member 2 - Alisha Khan
+
+**1. Why does RAG beat pasting all documents into the system prompt?**
+
+Instead of providing the entire document collection to the LLM, RAG first searches for the most useful information and sends only the relevant passages. This makes the process more efficient, reduces unnecessary tokens, and helps the model answer using specific evidence.
+
+**2. How much memory do 384-dimensional float32 embeddings for 50,000 chunks need?**
+
+A float32 number occupies 4 bytes. Each chunk has 384 values.
+
+Total memory = 50,000 × 384 × 4
+
+= 76,800,000 bytes
+
+So, the required memory is approximately **76.8 MB or 73.24 MiB**.
+
+**3. A term appears in 1 of 1,000 chunks. Compute its BM25 IDF.**
+
+The standard BM25 IDF formula is:
+
+IDF = ln((N - df + 0.5) / (df + 0.5))
+
+For 1,000 chunks and a document frequency of 1:
+
+IDF = ln((1000 - 1 + 0.5) / (1 + 0.5))
+
+IDF = ln(666.33) ≈ **6.50**
+
+This means the term receives a high IDF because it occurs in only one chunk.
+
+**4. Gold passage ranks for five questions: 2, 1, not retrieved, 4, 1. Compute Recall@3 and MRR.**
+
+Only three of the five gold passages appear within the first three results.
+
+Recall@3 = 3/5 = **60%**
+
+For MRR, we take the reciprocal of each rank, using zero when the passage is not retrieved:
+
+MRR = (0.5 + 1 + 0 + 0.25 + 1) / 5
+
+MRR = **0.55**
+
+**5. An answer is wrong but its gold passage was ranked first. Do you fix retrieval or generation?**
+
+The generation component needs improvement. The correct evidence is already available at the top of the search results, so I would examine the LLM prompt and how the model interprets and uses the retrieved passage.
+
+**6. Why should permissions be enforced by filtering the search, not by instructions in the prompt?**
+
+Search filtering provides an actual access-control mechanism. It prevents the system from retrieving documents that a user is not allowed to see. Relying only on the prompt could expose private information if the LLM ignores or incorrectly follows its instructions.
+
 Project: SkillPath AI
 Model: openai/gpt-oss-120b
 AI Provider: Groq
