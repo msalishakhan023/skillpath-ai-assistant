@@ -346,6 +346,12 @@ This week, we built a RAG pipeline to help SkillPath AI answer career-related qu
 | Retrieval top-k | 4 |
 | Evaluation questions | 33 (28 answerable, 5 unanswerable) |
 
+| Source files processed | 4 |
+| Extracted page records | 170 |
+| Main retrieval documents | 2 career-related PDFs |
+| Indexed chunks | 667 |
+| Embedding storage (matrix) | Approximately 1.02 MB |
+
 ### Results
 
 **1. Retrieval comparison**
@@ -373,9 +379,11 @@ We retained 800 characters because it achieved the same retrieval metrics as 150
 | Metric | Result |
 |---|---:|
 | Valid JSON | 100% (33/33) |
-| Fact accuracy | 50% (14/28) |
+| Fact accuracy (required-phrase matching) | 53.57% (15/28) |
 | Correct-source citations | 85.71% (24/28) |
 | Correct refusals | 100% (5/5) |
+
+**Worst failure and fix:** The resume-importance question received an answer containing claims that were not fully supported by its cited passages. We improved the system prompt to encourage more direct, evidence-based answers and relevant citations. Although the revised answer became more focused, it still needed better supporting evidence.
 
 ### What We Learned
 
