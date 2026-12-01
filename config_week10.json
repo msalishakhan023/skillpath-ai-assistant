@@ -1,0 +1,7 @@
+{
+  "chunk_size": 800,
+  "overlap": 150,
+  "top_k": 4,
+  "embedder": "minilm",
+  "n_chunks": 667
+}
