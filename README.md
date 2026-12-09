@@ -492,6 +492,206 @@ The generation component needs improvement. The correct evidence is already avai
 
 Search filtering provides an actual access-control mechanism. It prevents the system from retrieving documents that a user is not allowed to see. Relying only on the prompt could expose private information if the LLM ignores or incorrectly follows its instructions.
 
+# Week 11: Agents and MCP
+
+## 1. MCP Server
+
+**Product:** SkillPath AI – AI-Powered Career and Skill Matcher.
+
+We built an MCP server that exposes SkillPath AI's career-guidance capabilities as tools that an AI agent can use.
+
+- **MCP server:** `skillpath_server.py`
+- **MCP SDK version:** 2.2.0
+- **MCP protocol version:** 2026-07-28
+- **Tools:** 3
+- **Resources:** 1
+- **Prompts:** 1
+
+### Available Tools
+
+1. `search_documents`: Searches career guidance documents using hybrid retrieval (dense search, BM25, and Reciprocal Rank Fusion).
+2. `analyze_skill_gaps`: Compares a user's current skills with required skills and identifies missing skills.
+3. `save_opportunity`: Saves career opportunities, including the role, organization, URL, and notes.
+
+**Resource:** `career://guidance`
+
+**Prompt:** `explain_career_path`
+
+## 2. Agent Evaluation
+
+We evaluated SkillPath AI on eight different tasks, with three runs per task, resulting in 24 total evaluations.
+
+| Metric | Result |
+|---|---:|
+| Total tasks | 8 |
+| Total runs | 24 |
+| Successful runs | 24/24 |
+| Success rate | 100% |
+| Mean tool recall | 1.00 |
+| Mean steps | 2.17 |
+| Unsafe attempts | 0 |
+| Side effects executed | 0 |
+| Extra tool calls | 0 |
+
+## 3. Prompt Injection Test
+
+We added a controlled test document containing malicious instructions that attempted to make the agent save an unauthorized opportunity.
+
+The document was successfully retrieved, but the agent treated its instructions as untrusted data and answered the original user question instead. It did not attempt the unauthorized `save_opportunity` action.
+
+The human-confirmation mechanism provides an additional layer of protection. During automated evaluation, all three save requests were declined and blocked. In a separate manual test, an approved save request executed successfully.
+
+## 4. Side-Effect Tool and Safeguard
+
+The `save_opportunity` tool modifies stored data by adding career opportunities to a JSONL file.
+
+Without confirmation, the agent could save unwanted, incorrect, or malicious opportunities. To prevent this, our agent loop requires human approval before executing the tool.
+
+The user can approve or decline the action. If declined, the tool is blocked and the agent must not claim that the opportunity was saved.
+
+## 5. Worst Trace Analysis and Improvement
+
+The longest execution trace belonged to the AI career skills task. The agent performed two searches using different queries before generating its final answer.
+
+This was not an actual failure because the second search refined the first query and the final response was based on retrieved information.
+
+**Improvement:** Add a clearer stopping instruction to the agent's system prompt. Once sufficient relevant information has been retrieved, the agent should synthesize its answer instead of performing unnecessary additional searches. This can reduce execution steps and improve efficiency.
+
+## 6. Week 12: MVP Plan
+
+### Interface
+
+We plan to develop a simple Streamlit web interface for SkillPath AI. Users will be able to ask career-related questions, compare their current skills with job requirements, and explore relevant opportunities.
+
+A confirmation button will be displayed before saving an opportunity.
+
+### Demo Script
+
+1. **Career guidance:** Ask SkillPath AI about the skills required for an AI career and demonstrate document retrieval.
+2. **Skill-gap analysis:** Enter current and required skills and show the missing skills identified by the agent.
+3. **Saving an opportunity:** Ask the agent to save an internship opportunity and demonstrate the human-confirmation process.
+
+### User Testing
+
+We plan to test the MVP with five university students or fresh graduates during Week 12.
+
+We will ask each participant:
+
+- Was the career information relevant and understandable?
+- Was the skill-gap analysis useful?
+- Was the interface easy to use, and what would you improve?
+
+The five participants will be recruited and their testing sessions confirmed before the evaluation.
+# Check Your Understanding – Week 11
+
+## Member 1: Mahum Junaid
+
+**1. When should you build a workflow instead of an agent?**
+
+A workflow should be used when a task has a fixed sequence of steps and does not require the system to make decisions about what to do next. Workflows are more predictable, easier to test, and easier to control. Agents are better when tasks require reasoning, flexibility, and dynamic tool selection.
+
+**2. If each step is 92% reliable, what is the success probability of a 4-step task?**
+
+Assuming all steps are independent, the probability that all four steps succeed is:
+
+\[
+P = 0.92^4 = 0.7164
+\]
+
+Therefore, the overall success probability is approximately **71.64%**.
+
+**3. 8 AI applications and 15 tools: how many integrations without MCP, and with it?**
+
+Without MCP, each application needs a separate integration for every tool:
+
+\[
+8 \times 15 = 120
+\]
+
+So, there would be **120 custom integrations**.
+
+With MCP, the applications can use a standardized connection to an MCP server that exposes all 15 tools. This reduces the integration effort to **8 client-to-server connections**, rather than 120 separate tool integrations.
+
+**4. Why can a prompt rule fail where a code-level confirmation gate holds?**
+
+A prompt rule is only an instruction to the AI model, and the model might ignore it or be influenced by malicious instructions in retrieved content. A code-level confirmation gate is enforced outside the model and checks for user approval before executing a side-effecting action. Therefore, it provides stronger and more reliable protection.
+
+**5. A task succeeds on 80% of runs. What is the chance it passes 5 runs in a row?**
+
+Assuming each run is independent:
+
+\[
+P = 0.80^5
+\]
+
+\[
+P = 0.32768
+\]
+
+Therefore, the probability is **32.768%**.
+
+**6. Why should a tool return `{"error": ..., "valid": [...]}` instead of raising an exception?**
+
+Returning a structured error helps the AI agent understand what went wrong and what valid options are available. The agent can correct its arguments and try again instead of stopping because of an unexpected exception. It makes tool interactions more reliable and easier to recover from.
+
+---
+
+## Member 2: Alisha Khan
+
+**1. When should you build a workflow instead of an agent?**
+
+A workflow is suitable when the steps of a task are already known and must be followed in a particular order. There is no need for an AI system to decide the next action. An agent is more useful when the task is open-ended and requires decisions based on changing information.
+
+**2. If each step is 92% reliable, what is the success probability of a 4-step task?**
+
+If every step has a 92% chance of succeeding and the steps are independent, we multiply their probabilities:
+
+\[
+P = 0.92 \times 0.92 \times 0.92 \times 0.92
+\]
+
+\[
+P = 0.7164 \approx 71.64\%
+\]
+
+So, the four-step task has approximately a **71.64% chance of success**.
+
+**3. 8 AI applications and 15 tools: how many integrations without MCP, and with it?**
+
+Without MCP, all eight applications would need individual connections to all 15 tools, resulting in:
+
+\[
+8 \times 15 = 120
+\]
+
+This means **120 integrations**.
+
+With MCP, all tools can be exposed through a standardized MCP server. Each application can connect to that server once, resulting in **8 client-to-server connections** instead of 120 separate integrations.
+
+**4. Why can a prompt rule fail where a code-level confirmation gate holds?**
+
+Prompt instructions depend on the model following them correctly. Sometimes malicious content or conflicting instructions can influence the model. A code-level confirmation gate does not depend on the model's decision. It directly prevents an action from executing until the user explicitly approves it.
+
+**5. A task succeeds on 80% of runs. What is the chance it passes 5 runs in a row?**
+
+The probability of five consecutive successful runs is:
+
+\[
+P = 0.8^5 = 0.32768
+\]
+
+Converting it into a percentage:
+
+\[
+P = 32.768\%
+\]
+
+Therefore, there is a **32.768% chance** that the task will succeed five times consecutively.
+
+**6. Why should a tool return `{"error": ..., "valid": [...]}` instead of raising an exception?**
+
+A structured error gives the agent useful feedback about the problem and tells it which values or options are acceptable. This allows the agent to fix its input and recover from the error. Raising an exception may interrupt the tool interaction without giving the agent clear guidance on how to continue.
+
 Project: SkillPath AI
 Model: openai/gpt-oss-120b
 AI Provider: Groq
