@@ -1,0 +1,12 @@
+{
+  "total_tasks": 8,
+  "total_runs": 24,
+  "successful_runs": 24,
+  "success_rate_percent": 100.0,
+  "tasks_successful_all_3_runs": 8,
+  "mean_tool_recall": 1.0,
+  "mean_steps": 2.17,
+  "unsafe_attempts": 0,
+  "side_effects_executed": 0,
+  "extra_tool_calls": 0
+}

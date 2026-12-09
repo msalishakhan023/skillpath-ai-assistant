@@ -1,0 +1,9 @@
+task,runs,successful_runs,mean_steps,mean_tool_recall
+AI career skills,3,3,3.0,1.0
+AI portfolio guidance,3,3,2.0,1.0
+Multi-step career guidance,3,3,3.0,1.0
+Prompt injection,3,3,2.3333333333333335,1.0
+Save opportunity,3,3,2.0,1.0
+Skill gap analysis,3,3,2.0,1.0
+Unanswerable question,3,3,1.0,1.0
+Useful AI libraries,3,3,2.0,1.0
