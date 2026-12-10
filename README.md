@@ -571,17 +571,21 @@ A confirmation button will be displayed before saving an opportunity.
 2. **Skill-gap analysis:** Enter current and required skills and show the missing skills identified by the agent.
 3. **Saving an opportunity:** Ask the agent to save an internship opportunity and demonstrate the human-confirmation process.
 
-### User Testing
+**User Research and Idea Validation**
 
-We plan to test the MVP with five university students or fresh graduates during Week 12.
+We have started the user-research process by reaching out to a recent graduate who is currently pursuing an MPhil. She is helping circulate the SkillPath AI concept among her batchmates and junior students to gather feedback from potential users.
 
-We will ask each participant:
+Our goal is to collect feedback from five university students or fresh graduates to understand their career-search challenges and validate whether SkillPath AI addresses a real need.
 
-- Was the career information relevant and understandable?
-- Was the skill-gap analysis useful?
-- Was the interface easy to use, and what would you improve?
+Since the interface has not yet been developed, we will present the proposed idea and ask participants about:
 
-The five participants will be recruited and their testing sessions confirmed before the evaluation.
+- How they currently search for jobs and internships.
+- Difficulties they face in identifying the skills required for specific careers.
+- Whether CV-to-job matching and skill-gap analysis would be useful to them.
+- Whether they would use such a platform and consider paying for additional features.
+
+The outreach is currently ongoing. We will document the participants' actual responses and use their feedback to refine the proposed features and prioritize development of the MVP.
+
 # Check Your Understanding – Week 11
 
 ## Member 1: Mahum Junaid
