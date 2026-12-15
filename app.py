@@ -3,53 +3,121 @@ import streamlit as st
 import sys
 import os
 import re
-import time
 import csv
+import time
 from datetime import datetime
 
-# Add project directory
+# --------------------------------------------------
+# 1. PROJECT CONFIGURATION
+# --------------------------------------------------
+
 PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 if PROJECT_DIR not in sys.path:
     sys.path.insert(0, PROJECT_DIR)
 
 import product
+from cv_analyzer import analyze_cv_for_role
 
-# Page configuration
 st.set_page_config(
     page_title="SkillPath AI",
     page_icon="🎓",
-    layout="centered"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
-# Application title
-st.title("🎓 SkillPath AI")
-st.subheader("Your AI-powered career and skill matcher")
-
-st.write(
-    "Ask career-related questions, explore skill gaps, "
-    "and discover opportunities using AI."
-)
-
-# Initialize session state
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-
-if "pending_action" not in st.session_state:
-    st.session_state.pending_action = None
-
-if "feedback_given" not in st.session_state:
-    st.session_state.feedback_given = set()
-
-# Feedback log path
 FEEDBACK_FILE = os.path.join(PROJECT_DIR, "feedback_log.csv")
 
-# Privacy masking function
+
+# --------------------------------------------------
+# 2. CUSTOM STYLING
+# --------------------------------------------------
+
+st.markdown("""
+<style>
+    .block-container {
+        padding-top: 2rem;
+        padding-bottom: 3rem;
+        max-width: 1150px;
+    }
+
+    .hero {
+        padding: 28px;
+        border-radius: 18px;
+        background: linear-gradient(120deg, #172554, #1e40af);
+        color: white;
+        margin-bottom: 25px;
+    }
+
+    .hero h1 {
+        color: white;
+        margin-bottom: 5px;
+    }
+
+    .hero p {
+        color: #dbeafe;
+        font-size: 16px;
+    }
+
+    .result-card {
+        padding: 18px;
+        border: 1px solid rgba(128,128,128,0.3);
+        border-radius: 12px;
+        margin-bottom: 12px;
+    }
+
+    .skill-match {
+        padding: 7px 11px;
+        margin: 4px;
+        display: inline-block;
+        border-radius: 8px;
+        background: rgba(34,197,94,0.13);
+    }
+
+    .skill-missing {
+        padding: 7px 11px;
+        margin: 4px;
+        display: inline-block;
+        border-radius: 8px;
+        background: rgba(239,68,68,0.12);
+    }
+
+    [data-testid="stMetric"] {
+        border: 1px solid rgba(128,128,128,0.25);
+        padding: 15px;
+        border-radius: 12px;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+
+# --------------------------------------------------
+# 3. SESSION STATE
+# --------------------------------------------------
+
+defaults = {
+    "messages": [],
+    "pending_action": None,
+    "feedback_given": set(),
+    "cv_result": None,
+    "action_notice": None
+}
+
+for key, value in defaults.items():
+    if key not in st.session_state:
+        st.session_state[key] = value
+
+
+# --------------------------------------------------
+# 4. PRIVACY AND FEEDBACK
+# --------------------------------------------------
+
 def mask_sensitive_data(text):
+
     text = re.sub(
         r'\b\d{5}-\d{7}-\d\b',
         '[CNIC MASKED]',
-        text
+        str(text)
     )
 
     text = re.sub(
@@ -66,70 +134,323 @@ def mask_sensitive_data(text):
 
     return text
 
-# Save feedback
+
 def save_feedback(message_index, rating):
+
     file_exists = os.path.exists(FEEDBACK_FILE)
 
-    with open(FEEDBACK_FILE, "a", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
+    messages = st.session_state.messages
+
+    user_query = ""
+
+    for previous in reversed(messages[:message_index]):
+        if previous["role"] == "user":
+            user_query = mask_sensitive_data(
+                previous["content"]
+            )
+            break
+
+    with open(
+        FEEDBACK_FILE,
+        "a",
+        newline="",
+        encoding="utf-8"
+    ) as file:
+
+        writer = csv.writer(file)
 
         if not file_exists:
             writer.writerow([
                 "timestamp",
                 "message_index",
-                "rating"
+                "rating",
+                "user_query"
             ])
 
         writer.writerow([
             datetime.now().isoformat(),
             message_index,
-            rating
+            rating,
+            user_query
         ])
 
-# Display previous conversation
-for i, message in enumerate(st.session_state.messages):
 
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
+# --------------------------------------------------
+# 5. HEADER
+# --------------------------------------------------
 
-        if message.get("sources"):
-            st.markdown("**Sources:**")
+st.markdown("""
+<div class="hero">
+    <h1>🎓 SkillPath AI</h1>
+    <p>Your AI-powered career and skill matching assistant.</p>
+    <p>Discover your strengths, identify missing skills,
+    and take the next step in your career.</p>
+</div>
+""", unsafe_allow_html=True)
 
-            for source in message["sources"]:
-                st.write(f"- {source}")
+with st.sidebar:
+    st.title("🎓 SkillPath AI")
+    st.caption("Your career development companion")
 
-        if message["role"] == "assistant":
-            st.caption("Was this answer helpful?")
+    st.divider()
 
-            col1, col2 = st.columns(2)
+    st.markdown("### Explore SkillPath")
 
-            with col1:
-                if st.button("👍", key=f"up_{i}"):
-                    save_feedback(i, "positive")
-                    st.toast("Thank you for your feedback!")
+    st.write("📄 CV Analyzer")
+    st.write("💬 Career Assistant")
+    st.write("🎯 Skill Gap Analysis")
 
-            with col2:
-                if st.button("👎", key=f"down_{i}"):
-                    save_feedback(i, "negative")
-                    st.toast("Thank you for your feedback!")
+    st.divider()
 
-# Chat input
-question = st.chat_input("Ask a career-related question...")
+    st.caption(
+        "Powered by RAG, Large Language Models, "
+        "and Model Context Protocol (MCP)."
+    )
 
-if question:
 
-    st.session_state.messages.append({
-        "role": "user",
-        "content": question
-    })
+# --------------------------------------------------
+# 6. MAIN APPLICATION TABS
+# --------------------------------------------------
 
-    with st.chat_message("user"):
-        st.markdown(question)
+cv_tab, chat_tab = st.tabs([
+    "📄 CV Analyzer",
+    "💬 Career Assistant"
+])
 
-    start_time = time.time()
 
-    try:
-        with st.chat_message("assistant"):
+# --------------------------------------------------
+# 7. CV ANALYZER
+# --------------------------------------------------
+
+with cv_tab:
+
+    st.header("Analyze Your CV")
+    st.write(
+        "Upload your CV and select your target career. "
+        "SkillPath AI will identify your existing skills "
+        "and compare them with career requirements."
+    )
+
+    st.info(
+        "Supported formats: PDF and DOCX. "
+        "Your uploaded CV is processed in memory and "
+        "is not permanently saved by this application."
+    )
+
+    uploaded_cv = st.file_uploader(
+        "Upload your CV",
+        type=["pdf", "docx"],
+        key="cv_upload"
+    )
+
+    target_role = st.text_input(
+        "What career role are you targeting?",
+        placeholder="e.g. Machine Learning Engineer"
+    )
+
+    consent = st.checkbox(
+        "I understand that my CV text will be sent to "
+        "the configured AI provider for skill analysis."
+    )
+
+    if st.button(
+        "✨ Analyze My CV",
+        type="primary",
+        use_container_width=True
+    ):
+
+        if uploaded_cv is None:
+            st.warning("Please upload your CV first.")
+
+        elif not target_role.strip():
+            st.warning("Please enter your target career role.")
+
+        elif not consent:
+            st.warning(
+                "Please provide consent before submitting "
+                "your CV for AI analysis."
+            )
+
+        else:
+
+            try:
+                with st.spinner(
+                    "Analyzing your CV and comparing career skills..."
+                ):
+
+                    st.session_state.cv_result = (
+                        analyze_cv_for_role(
+                            uploaded_file=uploaded_cv,
+                            target_role=target_role.strip()
+                        )
+                    )
+
+                st.success("Your CV analysis is complete!")
+
+            except Exception:
+                st.session_state.cv_result = None
+
+                st.error(
+                    "We couldn't analyze this CV. "
+                    "Please check the file and try again."
+                )
+
+    # Display analysis results
+    result = st.session_state.cv_result
+
+    if result:
+
+        st.divider()
+
+        st.subheader(
+            f"Career Analysis: {result['target_role']}"
+        )
+
+        st.write(
+            "Here is how your current skills compare "
+            "with the selected career."
+        )
+
+        col1, col2, col3 = st.columns(3)
+
+        col1.metric(
+            "Skill Match",
+            f"{result['match_percentage']:.1f}%"
+        )
+
+        col2.metric(
+            "Matched Skills",
+            result["skills_matched"]
+        )
+
+        col3.metric(
+            "Missing Skills",
+            len(result["missing_skills"])
+        )
+
+        st.progress(
+            max(
+                0.0,
+                min(
+                    1.0,
+                    float(result["match_percentage"]) / 100
+                )
+            )
+        )
+
+        st.divider()
+
+        left, right = st.columns(2)
+
+        with left:
+            st.subheader("✅ Matched Skills")
+
+            if result["matched_skills"]:
+                for skill in result["matched_skills"]:
+                    st.markdown(
+                        f'<div class="skill-match">✓ {skill}</div>',
+                        unsafe_allow_html=True
+                    )
+            else:
+                st.write("No matching skills identified yet.")
+
+        with right:
+            st.subheader("📌 Skills to Develop")
+
+            if result["missing_skills"]:
+                for skill in result["missing_skills"]:
+                    st.markdown(
+                        f'<div class="skill-missing">+ {skill}</div>',
+                        unsafe_allow_html=True
+                    )
+            else:
+                st.write("All identified requirements matched!")
+
+        st.divider()
+
+        with st.expander("View all extracted CV skills"):
+            st.write(result["extracted_skills"])
+
+        with st.expander("View career requirements"):
+            st.write(result["required_skills"])
+
+        st.caption(
+            "Career requirements are generated from the "
+            "available career knowledge base. This is an "
+            "AI-assisted estimate, not a formal hiring assessment."
+        )
+
+
+# --------------------------------------------------
+# 8. CAREER ASSISTANT
+# --------------------------------------------------
+
+with chat_tab:
+
+    st.header("Your Career Assistant")
+
+    st.write(
+        "Ask questions about career paths, skills, "
+        "job preparation, and professional development."
+    )
+
+    # Display chat history
+    for i, message in enumerate(st.session_state.messages):
+
+        with st.chat_message(message["role"]):
+
+            st.markdown(message["content"])
+
+            if message.get("sources"):
+                with st.expander("📚 View Sources"):
+                    for source in message["sources"]:
+                        st.write(f"- {source}")
+
+            if message["role"] == "assistant":
+
+                if i not in st.session_state.feedback_given:
+
+                    st.caption("Was this answer helpful?")
+
+                    col1, col2 = st.columns(2)
+
+                    with col1:
+                        if st.button(
+                            "👍 Helpful",
+                            key=f"up_{i}"
+                        ):
+                            save_feedback(i, "positive")
+                            st.session_state.feedback_given.add(i)
+                            st.toast("Thank you for your feedback!")
+                            st.rerun()
+
+                    with col2:
+                        if st.button(
+                            "👎 Not helpful",
+                            key=f"down_{i}"
+                        ):
+                            save_feedback(i, "negative")
+                            st.session_state.feedback_given.add(i)
+                            st.toast("Thank you for your feedback!")
+                            st.rerun()
+
+                else:
+                    st.caption("Feedback recorded. Thank you!")
+
+    question = st.chat_input(
+        "Ask SkillPath AI about your career..."
+    )
+
+    if question:
+
+        st.session_state.messages.append({
+            "role": "user",
+            "content": question
+        })
+
+        start_time = time.time()
+
+        try:
 
             with st.spinner("SkillPath AI is thinking..."):
 
@@ -140,66 +461,101 @@ if question:
 
             latency = time.time() - start_time
 
-            st.markdown(result["answer"])
-
-            sources = result.get("sources", [])
-
-            if sources:
-                st.markdown("**Sources:**")
-                for source in sources:
-                    st.write(f"- {source}")
-
-            st.caption(f"Response time: {latency:.2f} seconds")
-
             st.session_state.messages.append({
                 "role": "assistant",
                 "content": result["answer"],
-                "sources": sources
+                "sources": result.get("sources", []),
+                "latency": latency
             })
 
             if result.get("pending_action"):
-                st.session_state.pending_action = result["pending_action"]
-
-                st.info(
-                    "A career opportunity is ready to be saved. "
-                    "Please review it below."
+                st.session_state.pending_action = (
+                    result["pending_action"]
                 )
 
-    except Exception:
-        st.error(
-            "Sorry, something went wrong while processing your question. "
-            "Please try again."
-        )
+            st.rerun()
 
-# Pending action confirmation section
+        except Exception:
+
+            st.error(
+                "Sorry, something went wrong while "
+                "processing your question. Please try again."
+            )
+
+
+# --------------------------------------------------
+# 9. MCP HUMAN CONFIRMATION GATE
+# --------------------------------------------------
+
 if st.session_state.pending_action:
+
+    st.divider()
+
+    st.subheader("🔐 Review Proposed Action")
 
     action = st.session_state.pending_action
 
-    st.divider()
-    st.subheader("Review proposed action")
+    st.warning(
+        "This action will only be executed after your confirmation."
+    )
 
-    st.write(action.get("summary", "Save this opportunity?"))
+    st.write(
+        action.get("summary", "Review this opportunity.")
+    )
 
-    for key, value in action["args"].items():
+    for key, value in action.get("args", {}).items():
         st.write(f"**{key.capitalize()}:** {value}")
 
     col1, col2 = st.columns(2)
 
     with col1:
-        if st.button("Confirm", type="primary"):
-            try:
-                confirmation_result = product.execute_action(action)
 
-                st.success("Opportunity saved successfully!")
-                st.write(confirmation_result)
+        if st.button(
+            "✅ Confirm and Save",
+            type="primary",
+            use_container_width=True
+        ):
+
+            try:
+
+                with st.spinner("Saving opportunity..."):
+
+                    confirmation_result = product.execute_action(
+                        action
+                    )
 
                 st.session_state.pending_action = None
 
+                st.session_state.action_notice = (
+                    "Opportunity saved successfully!"
+                )
+
+                st.rerun()
+
             except Exception:
-                st.error("The opportunity could not be saved.")
+
+                st.error(
+                    "The opportunity could not be saved. "
+                    "Please try again."
+                )
 
     with col2:
-        if st.button("Cancel"):
+
+        if st.button(
+            "❌ Cancel",
+            use_container_width=True
+        ):
+
             st.session_state.pending_action = None
-            st.info("Action cancelled. Nothing was saved.")
+
+            st.session_state.action_notice = (
+                "Action cancelled. Nothing was saved."
+            )
+
+            st.rerun()
+
+
+if st.session_state.action_notice:
+
+    st.success(st.session_state.action_notice)
+    st.session_state.action_notice = None
