@@ -288,11 +288,9 @@ with cv_tab:
                 st.success("Your CV analysis is complete!")
 
             except Exception:
-                st.session_state.cv_result = None
-
-                st.error(
-                    "We couldn't analyze this CV. "
-                    "Please check the file and try again."
+                import logging
+                logging.exception("CV ANALYSIS FAILED")
+                st.error("We couldn't analyze this CV. Please check the file and try again.")   
                 )
 
     # Display analysis results
