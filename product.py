@@ -342,6 +342,7 @@ async def run_agent(question, history=None):
 # 8. STREAMLIT PRODUCT INTERFACE
 # --------------------------------------------------
 
+
 def answer(question: str, history: list) -> dict:
     """
     Returns:
@@ -352,50 +353,56 @@ def answer(question: str, history: list) -> dict:
     }
     """
 
+    # Detect save requests before normal agent processing.
+    confirmation_result = _answer_with_confirmation(
+        question, history or []
+    )
+
+    if confirmation_result.get("pending_action") is not None:
+        return confirmation_result
+
+    if (
+        "Please share the opportunity's URL first."
+        in confirmation_result.get("answer", "")
+    ):
+        return confirmation_result
+
     agent_result = _run_async(
         run_agent(question, history)
     )
 
-    # Protected actions are returned for user confirmation.
+    # Protected actions always require user confirmation.
     if agent_result["pending_action"] is not None:
-
         return {
             "answer": agent_result["answer"],
             "sources": agent_result["sources"],
             "pending_action": agent_result["pending_action"]
         }
 
-    # Use MCP agent output for skill-gap analysis.
+    # Preserve MCP skill-gap analysis.
     used_skill_analysis = any(
         item["tool"] == "analyze_skill_gaps"
         for item in agent_result["trace"]
     )
 
     if used_skill_analysis:
-
         return {
             "answer": agent_result["answer"],
             "sources": agent_result["sources"],
             "pending_action": None
         }
 
-    # Use Week 10 RAG for grounded answers and citations.
+    # Try document-based RAG first.
     rag_result = rag_answer(question)
 
-    if rag_result.get("valid"):
+    if rag_result.get("found", False) and rag_result.get("valid", False):
 
         cited_chunks = rag_result.get("cited_chunks", [])
-
         sources = []
 
         for item in cited_chunks:
-
             if isinstance(item, str):
-
-                match = re.match(
-                    r"(.+)#p(\d+)c\d+",
-                    item
-                )
+                match = re.match(r"(.+)#p(\d+)c\d+", item)
 
                 if match:
                     source_name = (
@@ -405,12 +412,10 @@ def answer(question: str, history: list) -> dict:
                     source_name = item
 
             elif isinstance(item, dict):
-
                 source_name = (
                     f"{item.get('source', 'Unknown source')}, "
                     f"page {item.get('page', 'Unknown')}"
                 )
-
             else:
                 source_name = str(item)
 
@@ -423,14 +428,81 @@ def answer(question: str, history: list) -> dict:
             "pending_action": None
         }
 
+    # No relevant documents found: use general AI knowledge.
+    from week10_rag import chat
+
+    messages = [
+        {
+            "role": "system",
+            "content": """
+You are SkillPath AI, a helpful career guidance assistant.
+
+Answer the user's question using your general knowledge
+when the uploaded career documents do not contain the answer.
+
+You can discuss different professions, including teaching,
+engineering, graphic design, business, technology and other fields.
+
+Give practical, clear and relevant guidance.
+Do not invent official job vacancies, application deadlines,
+qualifications or statistics.
+
+For regulated professions, explain when requirements
+depend on the country or institution.
+
+Be honest about uncertainty.
+Do not claim that your answer came from uploaded documents
+when it did not.
+"""
+        }
+    ]
+
+    # Include recent conversation context.
+    recent_history = history[-8:] if isinstance(history, list) else []
+
+    for item in recent_history:
+        if not isinstance(item, dict):
+            continue
+
+        role = item.get("role")
+        content = item.get("content")
+
+        if role not in ("user", "assistant"):
+            continue
+
+        if not isinstance(content, str) or not content.strip():
+            continue
+
+        # Avoid repeating the current question.
+        if role == "user" and content.strip() == question.strip():
+            continue
+
+        messages.append({
+            "role": role,
+            "content": content
+        })
+
+    messages.append({
+        "role": "user",
+        "content": question
+    })
+
+    ai_answer = chat(
+        messages,
+        temperature=0.2,
+        max_tokens=900
+    )
+
     return {
-        "answer": agent_result["answer"],
-        "sources": agent_result["sources"],
+        "answer": ai_answer,
+        "sources": [
+            "General AI knowledge (not retrieved from uploaded documents)"
+        ],
         "pending_action": None
     }
 
 
-# --------------------------------------------------
+# ------------------------------------------
 # 9. EXECUTE ACTION AFTER USER CONFIRMATION
 # --------------------------------------------------
 
@@ -490,7 +562,9 @@ def _extract_field(text, labels):
     match = re.search(pattern, text)
     return match.group(1).strip() if match else ""
 
+
 def _answer_with_confirmation(question, history=None):
+
     save_intent = re.search(
         r"\b(save|store|bookmark)\b",
         question,
@@ -498,6 +572,7 @@ def _answer_with_confirmation(question, history=None):
     )
 
     if save_intent:
+
         role = _extract_field(question, ["role", "job title"])
         organization = _extract_field(
             question, ["organization", "company"]
@@ -505,7 +580,41 @@ def _answer_with_confirmation(question, history=None):
         url = _extract_field(question, ["url", "link"])
         notes = _extract_field(question, ["notes"])
 
-        if role and organization and url:
+        # Normalize Markdown URLs into plain HTTP/HTTPS URLs.
+        if url:
+            url_match = re.search(r"https?://[^\s)<>]+", url)
+            url = url_match.group(0).rstrip(".,;") if url_match else ""
+
+        # Extract a natural-language title and organization.
+        if not role or not organization:
+            natural = re.search(
+                r"(?:save|store|bookmark)\s+"
+                r"(?:this opportunity:\s*|this job:\s*|this internship:\s*)?"
+                r"(.+?)\s+at\s+(.+?)(?:[.!?]|$)",
+                question,
+                re.IGNORECASE
+            )
+
+            if natural:
+                role = role or natural.group(1).strip()
+                organization = (
+                    organization or natural.group(2).strip()
+                )
+
+        if role and organization:
+
+            if not url:
+                return {
+                    "answer": (
+                        f"I can prepare **{role} at {organization}** "
+                        "for saving. Please share the opportunity's "
+                        "URL first. I won't save anything without "
+                        "your confirmation."
+                    ),
+                    "sources": [],
+                    "pending_action": None
+                }
+
             action = {
                 "tool": "save_opportunity",
                 "args": {
@@ -514,9 +623,7 @@ def _answer_with_confirmation(question, history=None):
                     "url": url,
                     "notes": notes
                 },
-                "summary": (
-                    f"Save {role} at {organization}?"
-                )
+                "summary": f"Save {role} at {organization}?"
             }
 
             return {
@@ -531,12 +638,6 @@ def _answer_with_confirmation(question, history=None):
 
     return _original_answer(question, history or [])
 
-answer = _answer_with_confirmation
-
-# --- End Confirmation Gate ---
-
-
-# Corrected field extraction
 def _extract_field(text, labels):
     pattern = (
         r"(?im)^\s*(?:"
