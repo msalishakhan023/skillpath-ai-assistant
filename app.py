@@ -466,10 +466,7 @@ with chat_tab:
                 "latency": latency
             })
 
-            if result.get("pending_action"):
-                st.session_state.pending_action = (
-                    result["pending_action"]
-                )
+            st.session_state.pending_action = result.get("pending_action")
 
             st.rerun()
 
