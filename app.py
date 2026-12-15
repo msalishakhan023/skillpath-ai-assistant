@@ -291,7 +291,7 @@ with cv_tab:
                 import logging
                 logging.exception("CV ANALYSIS FAILED")
                 st.error("We couldn't analyze this CV. Please check the file and try again.")   
-                )
+                
 
     # Display analysis results
     result = st.session_state.cv_result
