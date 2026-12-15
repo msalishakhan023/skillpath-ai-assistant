@@ -31,8 +31,11 @@ server = MCPServer(
 # 2. LOAD WEEK 10 KNOWLEDGE BASE
 # --------------------------------------------------
 
-DATASET_PATH = Path(
-    "/kaggle/input/datasets/mahumjunaid/skillpath-chunks/skillpath_chunks.json"
+DATASET_PATH = (
+    Path(__file__).parent
+    / "data"
+    / "chunks"
+    / "skillpath_chunks.json"
 )
 
 with open(DATASET_PATH, "r", encoding="utf-8") as f:
@@ -335,7 +338,10 @@ def save_opportunity(
         "notes": notes
     }
 
-    save_path = Path("/kaggle/working/saved_opportunities.jsonl")
+    save_path = (
+        Path(__file__).parent
+        / "saved_opportunities.jsonl"
+    )
 
     with open(save_path, "a", encoding="utf-8") as f:
         f.write(json.dumps(opportunity) + "\n")

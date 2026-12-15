@@ -1,0 +1,15 @@
+# Secret credentials
+.env
+.streamlit/secrets.toml
+
+# Python temporary files
+__pycache__/
+*.pyc
+
+# Local application data
+feedback_log.csv
+saved_opportunities.jsonl
+
+# Environment folders
+venv/
+.venv/

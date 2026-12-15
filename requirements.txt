@@ -1,0 +1,7 @@
+streamlit
+openai
+mcp
+sentence-transformers
+numpy
+pandas
+pypdf
