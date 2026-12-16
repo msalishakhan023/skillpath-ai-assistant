@@ -489,9 +489,94 @@ with chat_tab:
                 "processing your question. Please try again."
             )
 
+# --------------------------------------------------
+# 9. JOB & INTERNSHIP HUNT
+# --------------------------------------------------
+
+with job_tab:
+
+    st.header("🔎 Find Your Next Opportunity")
+    st.write(
+        "Discover jobs and internships matched to your "
+        "skills, experience, and career goals."
+    )
+
+    filter_col, results_col = st.columns(
+        [1, 3],
+        gap="large"
+    )
+
+    with filter_col:
+
+        st.subheader("⚙️ Filters")
+
+        opportunity_types = st.multiselect(
+            "Opportunity Type",
+            ["Internship", "Full-time Job", "Part-time Job", "Hackathon"],
+            default=["Internship", "Full-time Job"]
+        )
+
+        work_modes = st.multiselect(
+            "Work Mode",
+            ["Remote", "On-site", "Hybrid"],
+            default=["Remote", "On-site", "Hybrid"]
+        )
+
+        location = st.text_input(
+            "Location",
+            placeholder="e.g. Islamabad, Pakistan"
+        )
+
+        st.markdown("**Minimum Match Score**")
+
+        min_match = st.slider(
+            "Match percentage",
+            min_value=0,
+            max_value=100,
+            value=50,
+            step=5
+        )
+
+        st.markdown("**Skills**")
+
+        skill_filter = st.text_input(
+            "Filter by skill",
+            placeholder="e.g. Python, Machine Learning"
+        )
+
+        st.markdown("**Stipend / Salary Range (PKR)**")
+
+        min_salary, max_salary = st.slider(
+            "Compensation range",
+            min_value=0,
+            max_value=300000,
+            value=(0, 100000),
+            step=5000
+        )
+
+    with results_col:
+
+        search_query = st.text_input(
+            "Search opportunities",
+            placeholder="Search jobs, internships, companies, or skills..."
+        )
+
+        search_button = st.button(
+            "🔍 Search Opportunities",
+            type="primary",
+            use_container_width=True
+        )
+
+        st.caption("Use the filters to narrow down your opportunities.")
+
+        st.info(
+            "Your personalized recommendations will appear here "
+            "after connecting your CV analysis and live job search."
+        )
+
 
 # --------------------------------------------------
-# 9. MCP HUMAN CONFIRMATION GATE
+# 10. MCP HUMAN CONFIRMATION GATE
 # --------------------------------------------------
 
 if st.session_state.pending_action:
