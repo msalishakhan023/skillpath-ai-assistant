@@ -770,14 +770,34 @@ def execute_action(action: dict) -> str:
 print("Product integration module created successfully.")
 
 
+
 # --- Week 12: Explicit Human Confirmation Gate ---
 
 _original_answer = _answer_without_confirmation
 
+
 def _extract_field(text, labels):
-    pattern = r"(?im)^\\s*(?:" + "|".join(labels) + r")\\s*:\\s*(.+?)\\s*$"
+    pattern = (
+        r"(?im)^\s*(?:"
+        + "|".join(labels)
+        + r")\s*:\s*(.+?)\s*$"
+    )
     match = re.search(pattern, text)
-    return match.group(1).strip() if match else ""
+
+    if not match:
+        return ""
+
+    value = match.group(1).strip()
+
+    markdown_url = re.fullmatch(
+        r"\[([^\]]+)\]\((https?://[^)]+)\)",
+        value
+    )
+
+    if markdown_url:
+        value = markdown_url.group(2)
+
+    return value
 
 
 def _answer_with_confirmation(question, history=None):
@@ -787,10 +807,6 @@ def _answer_with_confirmation(question, history=None):
         question,
         re.IGNORECASE
     )
-def answer(question: str, history=None) -> dict:
-    """Main entry point with human confirmation protection."""
-
-    return _answer_with_confirmation(question, history or [])
 
     if save_intent:
 
@@ -801,12 +817,10 @@ def answer(question: str, history=None) -> dict:
         url = _extract_field(question, ["url", "link"])
         notes = _extract_field(question, ["notes"])
 
-        # Normalize Markdown URLs into plain HTTP/HTTPS URLs.
         if url:
             url_match = re.search(r"https?://[^\s)<>]+", url)
             url = url_match.group(0).rstrip(".,;") if url_match else ""
 
-        # Extract a natural-language title and organization.
         if not role or not organization:
             natural = re.search(
                 r"(?:save|store|bookmark)\s+"
@@ -818,9 +832,7 @@ def answer(question: str, history=None) -> dict:
 
             if natural:
                 role = role or natural.group(1).strip()
-                organization = (
-                    organization or natural.group(2).strip()
-                )
+                organization = organization or natural.group(2).strip()
 
         if role and organization:
 
@@ -858,6 +870,11 @@ def answer(question: str, history=None) -> dict:
             }
 
     return _original_answer(question, history or [])
+
+
+def answer(question: str, history=None) -> dict:
+    """Main entry point with human confirmation protection."""
+    return _answer_with_confirmation(question, history or [])
 
 def _extract_field(text, labels):
     pattern = (
