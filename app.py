@@ -494,8 +494,8 @@ with chat_tab:
                 )
 
             st.rerun()
-
-                except Exception as e:
+            
+        except Exception as e:
             st.error(
                 "Sorry, something went wrong while "
                 "processing your question."
