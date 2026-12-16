@@ -577,7 +577,21 @@ with job_tab:
                 st.warning("Please enter a job title, career, or skill to search.")
 
             else:
-                query_parts = [search_query.strip()]
+                        query_parts = [search_query.strip()]
+
+        cv_result = st.session_state.get("cv_result")
+
+        if cv_result:
+            target_role = cv_result.get("target_role", "")
+            extracted_skills = cv_result.get("extracted_skills", [])
+
+            if target_role:
+                query_parts.append(target_role)
+
+            if extracted_skills:
+                query_parts.append(" ".join(extracted_skills[:8]))
+
+
 
                 if location.strip():
                     query_parts.append(location.strip())
