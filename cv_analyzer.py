@@ -48,7 +48,6 @@ def _extract_json(response):
 
 
 def extract_cv_skills(cv_text):
-
     messages = [
         {
             "role": "system",
@@ -80,27 +79,52 @@ Return valid JSON in this format:
 
 
 def generate_required_skills(target_role):
-
     question = (
-        f"What technical skills, programming languages, tools, "
-        f"frameworks, and professional skills are required for "
-        f"a {target_role}?"
+        f"What skills, qualifications, tools, and competencies "
+        f"are required for a {target_role}?"
     )
 
     career_context = rag_answer(question)
 
     if isinstance(career_context, dict):
+        found = career_context.get("found", False)
         career_context = career_context.get("answer", "")
+    else:
+        found = bool(career_context)
+
+    if not found:
+        career_context = (
+            "No sufficiently relevant information was found "
+            "in the uploaded career documents. Use your general "
+            "professional knowledge to identify typical "
+            "requirements for this career."
+        )
 
     messages = [
         {
             "role": "system",
             "content": """
-Extract career skills supported by the supplied career information.
-Do not invent unsupported requirements.
-Avoid duplicates.
-Return valid JSON:
-{"required_skills": ["Python", "Machine Learning"]}
+You are a professional career guidance assistant.
+
+Identify the skills and competencies normally required
+for the specified career.
+
+Use the supplied career documents when relevant.
+If they do not contain enough information, use your
+general professional knowledge.
+
+Include relevant technical skills, practical skills,
+soft skills, tools and professional competencies.
+
+For teaching roles, consider lesson planning,
+classroom management, communication, assessment,
+subject knowledge and teaching methods where relevant.
+
+Do not assume every career requires programming.
+Avoid duplicates and irrelevant requirements.
+
+Return ONLY valid JSON:
+{"required_skills": ["Skill 1", "Skill 2"]}
 """
         },
         {
@@ -115,23 +139,20 @@ Return valid JSON:
     response = chat(
         messages,
         temperature=0.0,
-        max_tokens=512
+        max_tokens=700
     )
 
     skills = _extract_json(response).get("required_skills", [])
 
     if not isinstance(skills, list) or not skills:
-        raise ValueError("Could not identify required career skills.")
+        raise ValueError("Could not identify career requirements.")
 
     return skills
 
 
 async def _compare_skills(current_skills, required_skills):
-
     async with stdio_client(get_server_params()) as (read, write):
-
         async with ClientSession(read, write) as session:
-
             await session.initialize()
 
             listed = await session.list_tools()
@@ -156,7 +177,6 @@ async def _compare_skills(current_skills, required_skills):
 
 
 def analyze_cv_for_role(uploaded_file, target_role):
-
     if not target_role or not target_role.strip():
         raise ValueError("Please enter a target career role.")
 
