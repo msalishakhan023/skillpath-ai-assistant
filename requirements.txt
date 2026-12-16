@@ -5,5 +5,5 @@ sentence-transformers
 numpy
 pandas
 pypdf
-
+python-docx
 tavily-python
