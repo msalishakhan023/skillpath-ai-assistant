@@ -199,8 +199,10 @@ with st.sidebar:
     st.write("📄 CV Analyzer")
     st.write("💬 Career Assistant")
     st.write("🎯 Skill Gap Analysis")
+    st.write("🔎 Job & Internship Hunt")
 
     st.divider()
+
 
     st.caption(
         "Powered by RAG, Large Language Models, "
@@ -212,9 +214,10 @@ with st.sidebar:
 # 6. MAIN APPLICATION TABS
 # --------------------------------------------------
 
-cv_tab, chat_tab = st.tabs([
+cv_tab, chat_tab, job_tab = st.tabs([
     "📄 CV Analyzer",
     "💬 Career Assistant"
+    "🔎 Job & Internship Hunt"
 ])
 
 
