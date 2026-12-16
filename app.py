@@ -571,40 +571,35 @@ with job_tab:
         if "job_search_results" not in st.session_state:
             st.session_state.job_search_results = []
 
-        if search_button:
+                if search_button:
 
             if not search_query.strip():
                 st.warning("Please enter a job title, career, or skill to search.")
 
             else:
-                        query_parts = [search_query.strip()]
+                query_parts = [search_query.strip()]
 
-        cv_result = st.session_state.get("cv_result")
+                # Add CV information if available
+                cv_result = st.session_state.get("cv_result")
 
-        if cv_result:
-            target_role = cv_result.get("target_role", "")
-            extracted_skills = cv_result.get("extracted_skills", [])
+                if cv_result:
+                    target_role = cv_result.get("target_role", "")
+                    extracted_skills = cv_result.get("extracted_skills", [])
 
-            if target_role:
-                query_parts.append(target_role)
+                    if target_role:
+                        query_parts.append(target_role)
 
-            if extracted_skills:
-                query_parts.append(" ".join(extracted_skills[:8]))
-
-
+                    if extracted_skills:
+                        query_parts.append(" ".join(extracted_skills[:8]))
 
                 if location.strip():
                     query_parts.append(location.strip())
 
                 if opportunity_types:
-                    query_parts.append(
-                        " ".join(opportunity_types)
-                    )
+                    query_parts.append(" ".join(opportunity_types))
 
                 if work_modes:
-                    query_parts.append(
-                        " ".join(work_modes)
-                    )
+                    query_parts.append(" ".join(work_modes))
 
                 if skill_filter.strip():
                     query_parts.append(skill_filter.strip())
@@ -613,7 +608,6 @@ with job_tab:
 
                 try:
                     with st.spinner("Finding opportunities..."):
-
                         st.session_state.job_search_results = (
                             product.search_web(final_query)
                         )
@@ -621,10 +615,7 @@ with job_tab:
                     st.session_state.job_search_query = final_query
 
                 except Exception as e:
-                    st.error(
-                        "Unable to search for opportunities. "
-                        "Please try again."
-                    )
+                    st.error("Unable to search for opportunities. Please try again.")
                     st.caption(str(e))
 
         results = st.session_state.job_search_results
