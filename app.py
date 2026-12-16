@@ -288,10 +288,12 @@ with cv_tab:
                 st.success("Your CV analysis is complete!")
 
             except Exception:
-                import logging
-                logging.exception("CV ANALYSIS FAILED")
-                st.error("We couldn't analyze this CV. Please check the file and try again.")   
-                
+                st.session_state.cv_result = None
+
+                st.error(
+                    "We couldn't analyze this CV. "
+                    "Please check the file and try again."
+                )
 
     # Display analysis results
     result = st.session_state.cv_result
@@ -466,7 +468,10 @@ with chat_tab:
                 "latency": latency
             })
 
-            st.session_state.pending_action = result.get("pending_action")
+            if result.get("pending_action"):
+                st.session_state.pending_action = (
+                    result["pending_action"]
+                )
 
             st.rerun()
 
