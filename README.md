@@ -696,6 +696,112 @@ Therefore, there is a **32.768% chance** that the task will succeed five times c
 
 A structured error gives the agent useful feedback about the problem and tells it which values or options are acceptable. This allows the agent to fix its input and recover from the error. Raising an exception may interrupt the tool interaction without giving the agent clear guidance on how to continue.
 
+
+---
+
+# Week 12 — MVP Evaluation and User Testing
+
+## 1. Product Summary
+
+SkillPath AI is an AI-powered career and skill-matching platform designed to help Pakistani university students and fresh graduates explore career opportunities, analyze CVs, identify missing skills, and receive career guidance.
+
+**Riskiest assumption:** Students will trust AI-generated career recommendations when supporting sources are provided and actions such as saving opportunities require explicit confirmation.
+
+**Application:** [[Add deployed Streamlit application link](https://skillpath-ai-assistant-bxebsxdeizfzxkjhjqqwkz.streamlit.app/)]
+
+## 2. User Testing
+
+The planned user-testing group consists of university students and fresh graduates.
+
+Testing tasks:
+- T1: Explore career guidance using Career Assistant.
+- T2: Upload a CV and identify missing skills for a selected role.
+- T3: Prepare an internship opportunity for saving and review the confirmation step.
+
+An internal developer pilot was conducted, and all three tasks were completed successfully. This is recorded separately from external participant testing.
+
+External user sessions, consent records, SUS responses, and participant feedback are pending.
+
+## 3. Evaluation Results
+
+| Evaluation stage | Recorded result |
+|---|---|
+| Prompt evaluation | Prompt B factual accuracy: 93.75% (16 scored responses) |
+| Week 10 retrieval | Hybrid Recall@4: 1.00; MRR: 0.914 |
+| Week 11 MCP agent | 24/24 successful runs |
+| Week 12 developer pilot | 3/3 tasks completed |
+
+External user-testing metrics and SUS mean are pending.
+
+## 4. Usage Signals
+
+The application usage log (`feedback_log.csv`) was not available during this analysis. Therefore, question counts, user feedback percentages, and p95 response latency are pending collection from the deployed application.
+
+## 5. Next Steps
+
+- Conduct usability testing with at least five external target users.
+- Calculate task success rates and confidence intervals.
+- Collect SUS responses and qualitative feedback.
+- Prioritize and fix usability issues.
+- Measure application latency, usage, and API costs.
+- Improve the application based on testing results.
+
+## 6. Check Your Understanding — Week 12
+
+### Mahum Junaid Nizami
+
+1. With L = 0.31, what share of usability problems do 3 users find?
+
+   Approximately 67%, calculated using 1 - (1 - 0.31)^3.
+
+2. A tester answers 5, 1, 5, 1, 5, 1, 5, 1, 5, 1. What is the SUS score?
+
+   The SUS score is 100. All five positively worded questions receive 5 and all five negatively worded questions receive 1, giving the maximum possible score.
+
+3. 3 of 5 users succeeded. Compute the adjusted Wald 95% interval.
+
+   The adjusted Wald interval is approximately 23% to 88%.
+
+4. Why is "Would you use this app?" a poor interview question?
+
+   It asks users to predict future behaviour rather than describe their actual experience. Questions about what confused them or what they would change provide more useful feedback.
+
+5. A severity-4 issue hit one user; a severity-2 issue hit five. Which do you fix first, and why?
+
+   Fix the severity-4 issue first because it is a critical blocker. Critical issues should be prioritized even when they affect fewer users.
+
+6. Why does the interface receive a pending_action instead of the agent calling input()?
+
+   The interface handles user confirmation and cancellation. This keeps the user in control of actions with side effects and avoids relying on terminal-based input().
+
+### Alisha Khan
+
+1. With L = 0.31, what share of usability problems do 3 users find?
+
+   Three users are expected to find approximately 67% of usability problems, using the formula 1 - (1 - 0.31)^3.
+
+2. A tester answers 5, 1, 5, 1, 5, 1, 5, 1, 5, 1. What is the SUS score?
+
+   The SUS score is 100 out of 100 because all positive statements have the highest rating and all negative statements have the lowest rating.
+
+3. 3 of 5 users succeeded. Compute the adjusted Wald 95% interval.
+
+   The adjusted Wald 95% confidence interval is approximately 23% to 88%.
+
+4. Why is "Would you use this app?" a poor interview question?
+
+   It asks for an opinion about possible future use rather than evidence from actual interaction. Asking users about specific difficulties and experiences gives more reliable feedback.
+
+5. A severity-4 issue hit one user; a severity-2 issue hit five. Which do you fix first, and why?
+
+   I would fix the severity-4 issue first because it is a critical problem that may prevent a user from completing an important task. Severity should be considered alongside the number of affected users.
+
+6. Why does the interface receive a pending_action instead of the agent calling input()?
+
+   The application interface provides a clear confirmation step where the user can approve or cancel an action. This makes the process safer and more suitable for a web application than using terminal-based input().
+
+
+
 Project: SkillPath AI
 Model: openai/gpt-oss-120b
 AI Provider: Groq
