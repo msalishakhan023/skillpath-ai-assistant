@@ -555,6 +555,7 @@ with job_tab:
         )
 
     
+    
     with results_col:
 
         search_query = st.text_input(
@@ -571,7 +572,7 @@ with job_tab:
         if "job_search_results" not in st.session_state:
             st.session_state.job_search_results = []
 
-                if search_button:
+        if search_button:
 
             if not search_query.strip():
                 st.warning("Please enter a job title, career, or skill to search.")
@@ -621,7 +622,6 @@ with job_tab:
         results = st.session_state.job_search_results
 
         if results:
-
             st.subheader("🎯 Opportunities Found")
 
             st.caption(
@@ -631,16 +631,13 @@ with job_tab:
             st.write(f"Found {len(results)} search results.")
 
             for i, item in enumerate(results):
-
                 with st.container(border=True):
 
                     st.subheader(
                         item.get("title", "Untitled Opportunity")
                     )
 
-                    st.caption(
-                        item.get("url", "")
-                    )
+                    st.caption(item.get("url", ""))
 
                     st.write(
                         item.get("content", "No description available.")
@@ -668,7 +665,6 @@ with job_tab:
                     "Tip: Analyze your CV first to enable personalized "
                     "career recommendations in a later step."
                 )
-
 
 # --------------------------------------------------
 # 10. MCP HUMAN CONFIRMATION GATE
