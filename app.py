@@ -5,6 +5,7 @@ import os
 import re
 import csv
 import time
+import traceback
 from datetime import datetime
 
 # --------------------------------------------------
@@ -494,12 +495,12 @@ with chat_tab:
 
             st.rerun()
 
-        except Exception as e:
+                except Exception as e:
             st.error(
                 "Sorry, something went wrong while "
                 "processing your question."
             )
-            st.caption(f"Technical error: {e}")
+            st.code(traceback.format_exc())
 
 
 # --------------------------------------------------
