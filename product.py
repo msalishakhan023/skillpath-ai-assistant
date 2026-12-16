@@ -574,7 +574,7 @@ async def run_agent(question, history=None):
 # --------------------------------------------------
 
 
-def answer(question: str, history: list) -> dict:
+def _answer_without_confirmation(question: str, history: list) -> dict:
     """
     Returns:
     {
@@ -583,20 +583,6 @@ def answer(question: str, history: list) -> dict:
         'pending_action': dict or None
     }
     """
-
-    # Detect save requests before normal agent processing.
-    confirmation_result = _answer_with_confirmation(
-        question, history or []
-    )
-
-    if confirmation_result.get("pending_action") is not None:
-        return confirmation_result
-
-    if (
-        "Please share the opportunity's URL first."
-        in confirmation_result.get("answer", "")
-    ):
-        return confirmation_result
 
     agent_result = _run_async(
         run_agent(question, history)
@@ -786,7 +772,7 @@ print("Product integration module created successfully.")
 
 # --- Week 12: Explicit Human Confirmation Gate ---
 
-_original_answer = answer
+_original_answer = _answer_without_confirmation
 
 def _extract_field(text, labels):
     pattern = r"(?im)^\\s*(?:" + "|".join(labels) + r")\\s*:\\s*(.+?)\\s*$"
@@ -801,6 +787,10 @@ def _answer_with_confirmation(question, history=None):
         question,
         re.IGNORECASE
     )
+def answer(question: str, history=None) -> dict:
+    """Main entry point with human confirmation protection."""
+
+    return _answer_with_confirmation(question, history or [])
 
     if save_intent:
 
