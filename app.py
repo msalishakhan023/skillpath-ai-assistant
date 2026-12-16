@@ -554,11 +554,12 @@ with job_tab:
             step=5000
         )
 
+    
     with results_col:
 
         search_query = st.text_input(
             "Search opportunities",
-            placeholder="Search jobs, internships, companies, or skills..."
+            placeholder="e.g. AI internships in Pakistan..."
         )
 
         search_button = st.button(
@@ -567,12 +568,101 @@ with job_tab:
             use_container_width=True
         )
 
-        st.caption("Use the filters to narrow down your opportunities.")
+        if "job_search_results" not in st.session_state:
+            st.session_state.job_search_results = []
 
-        st.info(
-            "Your personalized recommendations will appear here "
-            "after connecting your CV analysis and live job search."
-        )
+        if search_button:
+
+            if not search_query.strip():
+                st.warning("Please enter a job title, career, or skill to search.")
+
+            else:
+                query_parts = [search_query.strip()]
+
+                if location.strip():
+                    query_parts.append(location.strip())
+
+                if opportunity_types:
+                    query_parts.append(
+                        " ".join(opportunity_types)
+                    )
+
+                if work_modes:
+                    query_parts.append(
+                        " ".join(work_modes)
+                    )
+
+                if skill_filter.strip():
+                    query_parts.append(skill_filter.strip())
+
+                final_query = " ".join(query_parts)
+
+                try:
+                    with st.spinner("Finding opportunities..."):
+
+                        st.session_state.job_search_results = (
+                            product.search_web(final_query)
+                        )
+
+                    st.session_state.job_search_query = final_query
+
+                except Exception as e:
+                    st.error(
+                        "Unable to search for opportunities. "
+                        "Please try again."
+                    )
+                    st.caption(str(e))
+
+        results = st.session_state.job_search_results
+
+        if results:
+
+            st.subheader("🎯 Opportunities Found")
+
+            st.caption(
+                f"Search: {st.session_state.get('job_search_query', '')}"
+            )
+
+            st.write(f"Found {len(results)} search results.")
+
+            for i, item in enumerate(results):
+
+                with st.container(border=True):
+
+                    st.subheader(
+                        item.get("title", "Untitled Opportunity")
+                    )
+
+                    st.caption(
+                        item.get("url", "")
+                    )
+
+                    st.write(
+                        item.get("content", "No description available.")
+                    )
+
+                    url = item.get("url", "")
+
+                    if url.startswith(("https://", "http://")):
+                        st.markdown(
+                            f"[View Original Opportunity]({url})"
+                        )
+
+                    st.caption(
+                        "Verify the original listing for application "
+                        "status, eligibility, deadlines, and compensation."
+                    )
+
+        else:
+            st.info(
+                "Search for jobs and internships to see opportunities here."
+            )
+
+            if not st.session_state.get("cv_result"):
+                st.caption(
+                    "Tip: Analyze your CV first to enable personalized "
+                    "career recommendations in a later step."
+                )
 
 
 # --------------------------------------------------
