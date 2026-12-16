@@ -448,6 +448,7 @@ with chat_tab:
         "Ask SkillPath AI about your career..."
     )
 
+    
     if question:
 
         st.session_state.messages.append({
@@ -455,18 +456,29 @@ with chat_tab:
             "content": question
         })
 
+        # Display the user's message immediately
+        with st.chat_message("user"):
+            st.markdown(question)
+
         start_time = time.time()
 
         try:
+            with st.chat_message("assistant"):
+                with st.spinner("SkillPath AI is thinking..."):
 
-            with st.spinner("SkillPath AI is thinking..."):
+                    result = product.answer(
+                        question,
+                        st.session_state.messages[:-1]
+                    )
 
-                result = product.answer(
-                    question,
-                    st.session_state.messages[:-1]
-                )
+                latency = time.time() - start_time
 
-            latency = time.time() - start_time
+                st.markdown(result["answer"])
+
+                if result.get("sources"):
+                    with st.expander("📚 View Sources"):
+                        for source in result["sources"]:
+                            st.write(f"- {source}")
 
             st.session_state.messages.append({
                 "role": "assistant",
@@ -482,12 +494,13 @@ with chat_tab:
 
             st.rerun()
 
-        except Exception:
-
+        except Exception as e:
             st.error(
                 "Sorry, something went wrong while "
-                "processing your question. Please try again."
+                "processing your question."
             )
+            st.caption(f"Technical error: {e}")
+
 
 # --------------------------------------------------
 # 9. JOB & INTERNSHIP HUNT
