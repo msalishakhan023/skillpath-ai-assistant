@@ -214,11 +214,15 @@ with st.sidebar:
 # 6. MAIN APPLICATION TABS
 # --------------------------------------------------
 
-cv_tab, chat_tab, job_tab = st.tabs([
+tabs = st.tabs([
     "📄 CV Analyzer",
-    "💬 Career Assistant"
+    "💬 Career Assistant",
     "🔎 Job & Internship Hunt"
 ])
+
+cv_tab = tabs[0]
+chat_tab = tabs[1]
+job_tab = tabs[2]
 
 
 # --------------------------------------------------
