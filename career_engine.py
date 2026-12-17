@@ -1,8 +1,56 @@
 import re
 
 
+def _tokenize(text: str) -> set[str]:
+    cleaned = re.sub(r"[^a-z0-9\s\+\-/]", " ", (text or "").lower())
+    return {tok for tok in cleaned.split() if len(tok) > 1}
+
+
 def _normalize_skill(skill: str) -> str:
-    return re.sub(r"\s+", " ", skill.strip().lower())
+    return re.sub(r"\s+", " ", (skill or "").strip().lower())
+
+
+def is_skill_matched(skill: str, text_corpus: str) -> bool:
+    """Exact, phrase, ya meaningful token overlap se check karta hai ke skill match hui ya nahi."""
+    norm = _normalize_skill(skill)
+    corpus_low = (text_corpus or "").lower()
+    if not norm or not corpus_low:
+        return False
+
+    base_part = re.sub(r"\([^)]*\)", "", norm).strip()
+    paren_parts = re.findall(r"\(([^)]*)\)", norm)
+
+    candidates = [norm]
+    if base_part and base_part != norm:
+        candidates.append(base_part)
+    for p in paren_parts:
+        for sub in re.split(r"[,/]", p):
+            sub = sub.strip()
+            if len(sub) >= 2:
+                candidates.append(sub)
+
+    for cand in candidates:
+        if len(cand) <= 3:
+            if re.search(r"(?<![a-z0-9])" + re.escape(cand) + r"(?![a-z0-9])", corpus_low):
+                return True
+        else:
+            if cand in corpus_low:
+                return True
+
+    skill_tokens = _tokenize(base_part or norm)
+    corpus_tokens = _tokenize(corpus_low)
+    ignore = {
+        "and", "or", "with", "for", "the", "of", "in", "to",
+        "basics", "concepts", "skills"
+    }
+    meaningful = {t for t in skill_tokens if t not in ignore}
+
+    if len(meaningful) >= 2:
+        overlap = meaningful.intersection(corpus_tokens)
+        if len(overlap) >= 2 or (len(overlap) / len(meaningful)) >= 0.6:
+            return True
+
+    return False
 
 
 def extract_salary_pkr(text: str):
@@ -31,7 +79,7 @@ def score_opportunity(item: dict, cv_result: dict | None, skill_filter_text: str
     """Har job/internship item ko CV skills aur filters ke mutabiq score deta hai."""
     title = item.get("title", "")
     content = item.get("content", "")
-    combined_text = f"{title} {content}".lower()
+    combined_text = f"{title} {content}"
 
     extracted_skills = []
     if cv_result:
@@ -47,18 +95,16 @@ def score_opportunity(item: dict, cv_result: dict | None, skill_filter_text: str
 
     candidate_skills = list(dict.fromkeys(extracted_skills + extra_skills))
 
-    matched = []
-    for skill in candidate_skills:
-        norm = _normalize_skill(skill)
-        if norm and re.search(r"\b" + re.escape(norm) + r"\b", combined_text):
-            matched.append(skill)
+    matched = [
+        skill for skill in candidate_skills if is_skill_matched(skill, combined_text)
+    ]
 
     if candidate_skills:
         match_pct = round((len(matched) / len(candidate_skills)) * 100, 1)
     else:
         match_pct = 50.0
 
-    estimated_salary = extract_salary_pkr(f"{title} {content}")
+    estimated_salary = extract_salary_pkr(combined_text)
 
     return {
         **item,
@@ -98,21 +144,59 @@ def filter_opportunities(
 
 
 def build_skill_roadmap(missing_skills: list[str], target_role: str = "") -> list[dict]:
-    """Missing skills ke liye actionable micro-plan banata hai."""
+    """Har missing skill ke liye alag, role-aware actionable plan banata hai."""
+    role_label = target_role.strip() or "your target role"
     roadmap = []
+
+    soft_keywords = {
+        "teamwork", "collaboration", "communication", "critical thinking",
+        "problem solving", "project management", "leadership", "presentation"
+    }
+
     for idx, skill in enumerate(missing_skills[:6], start=1):
         clean_skill = skill.strip()
+        low = clean_skill.lower()
+
+        if any(k in low for k in soft_keywords):
+            action = (
+                f"Practice {clean_skill} through two concrete artifacts: write a structured "
+                f"architecture/decision post or conduct a timed mock scenario tailored to {role_label}."
+            )
+            proof = (
+                f"Publish a concise case-study note or walkthrough showing how you resolved "
+                f"trade-offs and communicated results."
+            )
+        elif any(k in low for k in ["cloud", "aws", "gcp", "azure", "docker", "git", "deployment", "mlops"]):
+            action = (
+                f"Take one existing project or model for {role_label} and containerize/deploy it "
+                f"using {clean_skill} with automated setup instructions."
+            )
+            proof = (
+                f"GitHub repo with Dockerfile/deployment config, live/local run steps, and before/after setup notes."
+            )
+        elif any(k in low for k in ["data", "sql", "pandas", "visualization", "statistics", "preprocessing"]):
+            action = (
+                f"Run an end-to-end data cleaning, exploratory analysis, and metric-driven report "
+                f"focused on {clean_skill} relevant to {role_label}."
+            )
+            proof = (
+                f"Notebook + summary report highlighting data anomalies fixed, charts, and key takeaways."
+            )
+        else:
+            action = (
+                f"Implement a focused hands-on module using {clean_skill} that solves a real "
+                f"sub-problem for {role_label}, complete with tests or evaluation metrics."
+            )
+            proof = (
+                f"Clean code repository with clear README, sample input/output, and recorded performance metrics."
+            )
+
         roadmap.append({
             "step": idx,
             "skill": clean_skill,
             "week": f"Week {idx}",
-            "action": (
-                f"Build a small hands-on mini-project or lab demonstrating "
-                f"{clean_skill} for {target_role or 'your target role'}."
-            ),
-            "proof": (
-                f"Add a documented GitHub repo / README + measurable result "
-                f"showing {clean_skill} in action."
-            ),
+            "action": action,
+            "proof": proof,
         })
+
     return roadmap
