@@ -53,8 +53,35 @@ def is_skill_matched(skill: str, text_corpus: str) -> bool:
     return False
 
 
+def compute_ats_estimate(cv_result: dict | None) -> dict:
+    """CV readiness aur required skills ke hisab se ATS pass estimate (out of 10) nikalta hai."""
+    if not cv_result:
+        return {"score_out_of_10": 0, "reason": "Upload a CV to evaluate ATS alignment."}
+
+    req = cv_result.get("required_skills", []) or []
+    matched = cv_result.get("matched_skills", []) or []
+    missing = cv_result.get("missing_skills", []) or []
+    extracted = cv_result.get("extracted_skills", []) or []
+
+    if req:
+        ratio = len(matched) / max(len(req), 1)
+        score_10 = max(1, min(10, round(ratio * 10)))
+    else:
+        score_10 = max(2, min(8, len(extracted)))
+
+    top_missing = ", ".join(str(s) for s in missing[:2]) if missing else "none"
+    if score_10 >= 7:
+        reason = f"Strong keyword alignment for this role; polish {top_missing} impact bullets to reach top tier."
+    elif score_10 >= 4:
+        reason = f"Moderate keyword alignment; add role-specific proof for {top_missing} to pass stricter ATS filters."
+    else:
+        reason = f"Low role-keyword coverage; add explicit skills and project evidence for {top_missing}."
+
+    return {"score_out_of_10": score_10, "reason": reason}
+
+
 def extract_salary_pkr(text: str):
-    """Text se PKR figure nikalne ki koshish karta hai (e.g. '80k PKR', '120,000 PKR')."""
+    """Text se PKR figure nikalne ki koshish karta hai."""
     if not text:
         return None
 
@@ -76,16 +103,22 @@ def extract_salary_pkr(text: str):
 
 
 def score_opportunity(item: dict, cv_result: dict | None, skill_filter_text: str = "") -> dict:
-    """Har job/internship item ko CV skills aur filters ke mutabiq score deta hai."""
+    """Har job/internship item ko CV skills ke mutabiq Match %, Matched Skills aur Missing Skills deta hai."""
     title = item.get("title", "")
     content = item.get("content", "")
     combined_text = f"{title} {content}"
 
     extracted_skills = []
+    required_skills = []
     if cv_result:
         extracted_skills = [
             s.strip()
             for s in cv_result.get("extracted_skills", [])
+            if isinstance(s, str) and s.strip()
+        ]
+        required_skills = [
+            s.strip()
+            for s in cv_result.get("required_skills", [])
             if isinstance(s, str) and s.strip()
         ]
 
@@ -95,12 +128,35 @@ def score_opportunity(item: dict, cv_result: dict | None, skill_filter_text: str
 
     candidate_skills = list(dict.fromkeys(extracted_skills + extra_skills))
 
-    matched = [
+    matched_user_skills = [
         skill for skill in candidate_skills if is_skill_matched(skill, combined_text)
     ]
 
-    if candidate_skills:
-        match_pct = round((len(matched) / len(candidate_skills)) * 100, 1)
+    # Missing skills for THIS specific job: role requirements not found in user's CV and not matched in job text
+    user_corpus = " ".join(candidate_skills)
+    missing_for_job = []
+    for req_skill in required_skills:
+        in_user = is_skill_matched(req_skill, user_corpus)
+        in_job = is_skill_matched(req_skill, combined_text)
+        if not in_user and (in_job or len(missing_for_job) < 4):
+            if req_skill not in missing_for_job:
+                missing_for_job.append(req_skill)
+
+    if not missing_for_job and cv_result:
+        for cv_miss in cv_result.get("missing_skills", [])[:3]:
+            if cv_miss not in missing_for_job:
+                missing_for_job.append(cv_miss)
+
+    if required_skills:
+        role_req_matched = [r for r in required_skills if is_skill_matched(r, user_corpus)]
+        job_req_hit = [r for r in required_skills if is_skill_matched(r, combined_text)]
+        if job_req_hit:
+            hit_with_user = [r for r in job_req_hit if is_skill_matched(r, user_corpus)]
+            match_pct = round((len(hit_with_user) / len(job_req_hit)) * 100, 1)
+        else:
+            match_pct = round((len(role_req_matched) / len(required_skills)) * 100, 1)
+    elif candidate_skills:
+        match_pct = round((len(matched_user_skills) / len(candidate_skills)) * 100, 1)
     else:
         match_pct = 50.0
 
@@ -108,7 +164,8 @@ def score_opportunity(item: dict, cv_result: dict | None, skill_filter_text: str
 
     return {
         **item,
-        "matched_skills": matched,
+        "matched_skills": matched_user_skills,
+        "missing_skills_for_job": missing_for_job[:4],
         "match_score": match_pct,
         "estimated_salary_pkr": estimated_salary,
     }
@@ -143,60 +200,27 @@ def filter_opportunities(
     return filtered
 
 
-def build_skill_roadmap(missing_skills: list[str], target_role: str = "") -> list[dict]:
-    """Har missing skill ke liye alag, role-aware actionable plan banata hai."""
-    role_label = target_role.strip() or "your target role"
-    roadmap = []
+def build_14_day_plan(missing_skills: list[str], target_role: str = "") -> list[dict]:
+    """Missing skills ke liye 14-day structured learning plan banata hai."""
+    role = target_role.strip() or "Target Role"
+    skills = [s.strip() for s in missing_skills if s.strip()][:4]
+    if not skills:
+        skills = [f"{role} Core Fundamentals", "Portfolio Capstone"]
 
-    soft_keywords = {
-        "teamwork", "collaboration", "communication", "critical thinking",
-        "problem solving", "project management", "leadership", "presentation"
-    }
+    plan = []
+    days_per_skill = max(2, 14 // len(skills))
+    current_day = 1
 
-    for idx, skill in enumerate(missing_skills[:6], start=1):
-        clean_skill = skill.strip()
-        low = clean_skill.lower()
-
-        if any(k in low for k in soft_keywords):
-            action = (
-                f"Practice {clean_skill} through two concrete artifacts: write a structured "
-                f"architecture/decision post or conduct a timed mock scenario tailored to {role_label}."
-            )
-            proof = (
-                f"Publish a concise case-study note or walkthrough showing how you resolved "
-                f"trade-offs and communicated results."
-            )
-        elif any(k in low for k in ["cloud", "aws", "gcp", "azure", "docker", "git", "deployment", "mlops"]):
-            action = (
-                f"Take one existing project or model for {role_label} and containerize/deploy it "
-                f"using {clean_skill} with automated setup instructions."
-            )
-            proof = (
-                f"GitHub repo with Dockerfile/deployment config, live/local run steps, and before/after setup notes."
-            )
-        elif any(k in low for k in ["data", "sql", "pandas", "visualization", "statistics", "preprocessing"]):
-            action = (
-                f"Run an end-to-end data cleaning, exploratory analysis, and metric-driven report "
-                f"focused on {clean_skill} relevant to {role_label}."
-            )
-            proof = (
-                f"Notebook + summary report highlighting data anomalies fixed, charts, and key takeaways."
-            )
-        else:
-            action = (
-                f"Implement a focused hands-on module using {clean_skill} that solves a real "
-                f"sub-problem for {role_label}, complete with tests or evaluation metrics."
-            )
-            proof = (
-                f"Clean code repository with clear README, sample input/output, and recorded performance metrics."
-            )
-
-        roadmap.append({
-            "step": idx,
-            "skill": clean_skill,
-            "week": f"Week {idx}",
-            "action": action,
-            "proof": proof,
+    for idx, sk in enumerate(skills):
+        end_day = 14 if idx == len(skills) - 1 else min(14, current_day + days_per_skill - 1)
+        plan.append({
+            "days": f"Days {current_day}-{end_day}",
+            "skill": sk,
+            "task": f"Study {sk} core concepts, build one working exercise for {role}, and document steps in GitHub.",
+            "milestone": f"Push working code/notes for {sk} and update CV/tracker.",
         })
+        current_day = end_day + 1
+        if current_day > 14:
+            break
 
-    return roadmap
+    return plan
