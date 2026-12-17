@@ -103,6 +103,105 @@ def simulate_readiness_with_gains(cv_result: dict | None, simulated_skills: list
     }
 
 
+ROLE_BENCHMARKS = {
+    "Machine Learning Engineer": [
+        "Python", "NumPy", "Pandas", "Scikit-learn", "PyTorch",
+        "Model Evaluation", "SQL", "Git"
+    ],
+    "Embedded Systems Engineer": [
+        "C/C++", "Microcontrollers", "Embedded Systems", "Sensors",
+        "Communication Protocols", "Debugging", "Git"
+    ],
+    "Data Analyst": [
+        "Python", "SQL", "Data Cleaning", "Data Visualization",
+        "Statistics", "Spreadsheets / BI", "Reporting"
+    ],
+    "Software Engineer": [
+        "Programming", "Data Structures", "APIs / Backend", "Databases",
+        "Testing", "Git", "System Design Basics"
+    ],
+}
+
+
+def compare_target_roles(cv_result: dict | None, extra_roles_text: str = "") -> list[dict]:
+    """CV skills ke against multiple roles ka readiness comparison nikalta hai."""
+    if not cv_result:
+        return []
+
+    extracted = list(cv_result.get("extracted_skills", []) or [])
+    matched_primary = list(cv_result.get("matched_skills", []) or [])
+    corpus = " ".join(str(s) for s in (extracted + matched_primary))
+
+    primary_role = (cv_result.get("target_role") or "Primary Target Role").strip()
+    primary_req = list(cv_result.get("required_skills", []) or [])
+
+    role_map = dict(ROLE_BENCHMARKS)
+    if primary_req:
+        role_map[primary_role] = primary_req
+    elif primary_role not in role_map:
+        role_map[primary_role] = [
+            "Core Technical Skills", "Domain Fundamentals", "Project Execution", "Documentation"
+        ]
+
+    if extra_roles_text.strip():
+        for raw_r in extra_roles_text.split(","):
+            r_clean = raw_r.strip()
+            if r_clean and r_clean not in role_map:
+                role_map[r_clean] = [
+                    f"{r_clean} Core Skills", "Problem Solving", "Practical Projects", "Version Control"
+                ]
+
+    selected_roles = [primary_role] + [
+        k for k in ["Machine Learning Engineer", "Embedded Systems Engineer", "Data Analyst"]
+        if k != primary_role
+    ]
+    if extra_roles_text.strip():
+        for raw_r in extra_roles_text.split(","):
+            r_clean = raw_r.strip()
+            if r_clean and r_clean not in selected_roles:
+                selected_roles.append(r_clean)
+
+    rows = []
+    for r_name in selected_roles[:4]:
+        req_list = role_map.get(r_name, [])
+        if not req_list:
+            continue
+        hit = [req for req in req_list if is_skill_matched(str(req), corpus)]
+        miss = [req for req in req_list if req not in hit]
+        pct = round((len(hit) / len(req_list)) * 100, 1)
+        rows.append({
+            "role": r_name,
+            "readiness_pct": pct,
+            "matched_count": f"{len(hit)}/{len(req_list)}",
+            "top_gaps": ", ".join(str(x) for x in miss[:3]) or "None",
+        })
+
+    rows.sort(key=lambda x: x["readiness_pct"], reverse=True)
+    return rows
+
+
+def build_portfolio_proof_specs(missing_skills: list[str], target_role: str = "") -> list[dict]:
+    """Har missing skill ke liye mini-project brief aur CV bullet draft banata hai."""
+    role = (target_role or "Target Role").strip()
+    specs = []
+    for idx, sk in enumerate(missing_skills[:5], start=1):
+        clean_sk = str(sk).strip()
+        specs.append({
+            "id": f"proof_{idx}_{re.sub(r'[^a-zA-Z0-9]+', '_', clean_sk).lower()}",
+            "skill": clean_sk,
+            "project_brief": (
+                f"Build a focused {clean_sk} module/lab solving a realistic {role} task "
+                f"with clear input/output and README documentation."
+            ),
+            "metric_target": f"Document repeatable benchmark, accuracy/latency/error metric, or working demo for {clean_sk}.",
+            "cv_bullet_draft": (
+                f"• Developed a {clean_sk} workflow for {role}, validating results on structured test cases "
+                f"and documenting reproducible setup steps."
+            ),
+        })
+    return specs
+
+
 def extract_salary_pkr(text: str):
     if not text:
         return None
@@ -244,10 +343,9 @@ def build_14_day_plan(missing_skills: list[str], target_role: str = "") -> list[
 def build_readiness_report_markdown(
     cv_result: dict | None,
     sim_data: dict | None,
-    saved_jobs: list[dict],
-    applied_jobs: list[dict],
+    pipeline_jobs: list[dict],
+    ready_proof_count: int = 0,
 ) -> str:
-    """Downloadable readiness & action summary report banata hai."""
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
     if not cv_result:
         return f"# SkillPath AI Readiness Report\nGenerated: {now_str}\n\nNo CV analyzed yet.\n"
@@ -268,6 +366,7 @@ def build_readiness_report_markdown(
         f"**Baseline Readiness Score:** {base_score:.0f}%",
         f"**Projected Readiness Score:** {proj_score:.0f}%",
         f"**Estimated ATS Alignment:** {ats_10}/10",
+        f"**Portfolio Proofs Marked Ready:** {ready_proof_count}",
         "",
         "## Skills Covered",
         ", ".join(have_list) if have_list else "None recorded",
@@ -281,17 +380,13 @@ def build_readiness_report_markdown(
     for item in plan:
         lines.append(f"- **{item['days']} ({item['skill']}):** {item['task']} — *Milestone:* {item['milestone']}")
 
-    lines.extend(["", "## Saved Jobs"])
-    if saved_jobs:
-        for j in saved_jobs:
-            lines.append(f"- {j.get('title', 'Untitled')} ({j.get('match', 'N/A')}) — {j.get('url', '')}")
-    else:
-        lines.append("- None")
-
-    lines.extend(["", "## Applied Jobs"])
-    if applied_jobs:
-        for j in applied_jobs:
-            lines.append(f"- {j.get('title', 'Untitled')} ({j.get('match', 'N/A')}) — Applied: {j.get('date', '')}")
+    lines.extend(["", "## Application Pipeline"])
+    if pipeline_jobs:
+        for j in pipeline_jobs:
+            lines.append(
+                f"- [{j.get('status', 'Saved')}] {j.get('title', 'Untitled')} "
+                f"({j.get('match', 'N/A')}) — {j.get('url', '')}"
+            )
     else:
         lines.append("- None")
 
