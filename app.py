@@ -19,6 +19,8 @@ try:
         filter_opportunities,
         build_14_day_plan,
         simulate_readiness_with_gains,
+        compare_target_roles,
+        build_portfolio_proof_specs,
         build_readiness_report_markdown,
         is_skill_matched,
     )
@@ -41,7 +43,7 @@ st.markdown("""
     .block-container {
         padding-top: 1.6rem;
         padding-bottom: 3rem;
-        max-width: 1160px;
+        max-width: 1180px;
     }
 
     .top-banner {
@@ -100,7 +102,7 @@ st.markdown("""
     }
 
     .score-num {
-        font-size: 46px;
+        font-size: 44px;
         font-weight: 800;
         color: #312e81;
         line-height: 1.05;
@@ -150,10 +152,10 @@ defaults = {
     "cv_result": None,
     "score_history": [],
     "simulated_completed": [],
+    "ready_proofs": set(),
     "job_search_results": [],
     "job_search_role": "",
-    "saved_jobs": [],
-    "applied_jobs": [],
+    "pipeline_jobs": [],
     "focused_job_roadmap": None,
     "guided_result": None,
     "pending_action": None,
@@ -168,6 +170,25 @@ defaults = {
 for k, v in defaults.items():
     if k not in st.session_state:
         st.session_state[k] = v
+
+
+def upsert_pipeline_job(title: str, url: str, match_str: str, status: str):
+    for j in st.session_state.pipeline_jobs:
+        if j.get("title") == title:
+            j["status"] = status
+            if match_str:
+                j["match"] = match_str
+            if url:
+                j["url"] = url
+            return
+
+    st.session_state.pipeline_jobs.append({
+        "title": title,
+        "url": url,
+        "match": match_str or "N/A",
+        "status": status,
+        "updated": datetime.now().strftime("%Y-%m-%d"),
+    })
 
 
 def sync_cohort_record(cv_res: dict):
@@ -191,61 +212,59 @@ def sync_cohort_record(cv_res: dict):
     })
 
 
-# Header + "Why Not Just ChatGPT?" strip
 st.markdown("""
 <div class="top-banner">
     <h1>🎓 SkillPath AI</h1>
-    <p>Quantified Job Readiness • Live Gap Simulator • Role-Matched Jobs • Action & Application Tracker</p>
+    <p>Role Fit Scoring • Live Gap Simulator • Portfolio Proof Builder • Application Pipeline</p>
 </div>
 """, unsafe_allow_html=True)
 
 st.markdown("""
 <div class="diff-strip">
     <div class="diff-box">
-        <div class="diff-title">1. Measurable Score & Gap Simulator</div>
-        <div class="diff-desc">ChatGPT gives generic tips. SkillPath scores your CV for a target role and simulates how closing gaps raises your readiness %.</div>
+        <div class="diff-title">1. Role Comparison & Gap Simulator</div>
+        <div class="diff-desc">Compare readiness across roles and preview how closing specific skill gaps raises your score.</div>
     </div>
     <div class="diff-box">
-        <div class="diff-title">2. Job Cards With Fit & Apply Checklist</div>
-        <div class="diff-desc">No raw prompt dumping. Every job shows Match %, why it fits, missing skills, apply readiness checklist, and Save/Applied/Roadmap actions.</div>
+        <div class="diff-title">2. Portfolio Proof & Bullet Builder</div>
+        <div class="diff-desc">Turns missing skills into mini-project briefs, metrics, and resume bullet drafts—not vague chat advice.</div>
     </div>
     <div class="diff-box">
-        <div class="diff-title">3. Exportable Report & Cohort Tracker</div>
-        <div class="diff-desc">Download a structured readiness & action report, track saved/applied jobs, and view batch readiness summaries.</div>
+        <div class="diff-title">3. Pipeline Status & Exportable Report</div>
+        <div class="diff-desc">Tracks Saved, Applied, and Prep Done opportunities alongside a downloadable readiness report.</div>
     </div>
 </div>
 """, unsafe_allow_html=True)
 
-# Sidebar tracker + Report download
 with st.sidebar:
     st.title("🎓 SkillPath AI")
-    st.caption("Structured Readiness Workspace")
+    st.caption("Structured Career Workspace")
     st.divider()
 
     cv_cur = st.session_state.get("cv_result")
     hist = st.session_state.get("score_history", [])
-    saved_cnt = len(st.session_state.get("saved_jobs", []))
-    applied_cnt = len(st.session_state.get("applied_jobs", []))
+    pipe = st.session_state.get("pipeline_jobs", [])
+    proof_cnt = len(st.session_state.get("ready_proofs", set()))
 
     if cv_cur:
         st.markdown(f"**Target Role:** {cv_cur.get('target_role', '')}")
         st.markdown(f"**Baseline Score:** {float(cv_cur.get('match_percentage', 0)):.0f}%")
         if len(hist) >= 2:
-            st.caption(f"History: {hist[0]['score']:.0f}% → {hist[-1]['score']:.0f}%")
+            st.caption(f"Score Trend: {hist[0]['score']:.0f}% → {hist[-1]['score']:.0f}%")
     else:
         st.caption("Upload a CV to start your readiness score.")
 
     st.divider()
-    st.write(f"**Saved Opportunities:** {saved_cnt}")
-    st.write(f"**Applied Opportunities:** {applied_cnt}")
+    st.write(f"**Pipeline Jobs:** {len(pipe)}")
+    st.write(f"**Portfolio Proofs Ready:** {proof_cnt}")
 
     if cv_cur:
         sim_preview = simulate_readiness_with_gains(cv_cur, st.session_state.get("simulated_completed", []))
         report_md = build_readiness_report_markdown(
             cv_result=cv_cur,
             sim_data=sim_preview,
-            saved_jobs=st.session_state.get("saved_jobs", []),
-            applied_jobs=st.session_state.get("applied_jobs", []),
+            pipeline_jobs=pipe,
+            ready_proof_count=proof_cnt,
         )
         st.divider()
         st.download_button(
@@ -256,25 +275,24 @@ with st.sidebar:
             use_container_width=True,
         )
 
-# Tabs
 tab1, tab2, tab3, tab4 = st.tabs([
-    "📊 Readiness & Gap Simulator",
-    "🔎 Job & Internship Hunt",
-    "⚡ Guided Action Plans",
-    "🏫 Cohort & Export View",
+    "📊 Readiness & Role Fit",
+    "🛠️ Portfolio Proof Builder",
+    "🔎 Job & Pipeline Tracker",
+    "🏫 Cohort & Export",
 ])
 
 # --------------------------------------------------
-# TAB 1: READINESS SCORE, GAP BAR & LIVE SIMULATOR
+# TAB 1: READINESS SCORE, GAP SIMULATOR & ROLE COMPARISON
 # --------------------------------------------------
 with tab1:
-    st.header("Job Readiness & Live Gap Simulator")
+    st.header("Job Readiness, Gap Simulator & Role Comparison")
 
     uploaded_cv = st.file_uploader("Upload CV (PDF or DOCX)", type=["pdf", "docx"], key="cv_file")
-    target_role = st.text_input("Target Role", placeholder="e.g. Embedded Systems Intern or AI Intern")
+    target_role = st.text_input("Primary Target Role", placeholder="e.g. Embedded Systems Intern or AI Engineer")
     consent = st.checkbox("I consent to sending my CV text to the configured AI provider for analysis.")
 
-    if st.button("✨ Analyze CV & Generate Score", type="primary", use_container_width=True):
+    if st.button("✨ Analyze CV & Calculate Readiness", type="primary", use_container_width=True):
         if uploaded_cv is None:
             st.warning("Please upload your CV first.")
         elif not target_role.strip():
@@ -283,7 +301,7 @@ with tab1:
             st.warning("Please provide consent first.")
         else:
             try:
-                with st.spinner("Analyzing CV skills and role alignment..."):
+                with st.spinner("Evaluating CV skills, role requirements, and readiness..."):
                     raw_res = analyze_cv_for_role(
                         uploaded_file=uploaded_cv,
                         target_role=target_role.strip()
@@ -311,7 +329,7 @@ with tab1:
                         "score": float(raw_res.get("match_percentage", 0.0)),
                     })
                     sync_cohort_record(raw_res)
-                st.success("Readiness score calculated!")
+                st.success("Readiness evaluation updated!")
             except Exception:
                 st.session_state.cv_result = None
                 st.error("Unable to analyze this CV. Please check the file and try again.")
@@ -322,12 +340,9 @@ with tab1:
         base_score = float(res.get("match_percentage", 0.0))
 
         st.divider()
-
-        st.subheader("🎛️ Simulate Closing Skill Gaps")
-        st.caption("Select missing skills to preview how closing gaps raises your Readiness Score.")
-
+        st.subheader("🎛️ Live Gap Simulator")
         selected_sim = st.multiselect(
-            "Select missing skills to simulate completion",
+            "Select missing skills to simulate closing",
             options=base_miss,
             default=[s for s in st.session_state.simulated_completed if s in base_miss],
             key="sim_multiselect"
@@ -358,12 +373,11 @@ with tab1:
 
         with c2:
             st.metric("ATS Estimate", f"{sim_data['ats_10']}/10")
-            st.caption("Keyword & role match estimate")
+            st.caption("Role keyword alignment")
 
         with c3:
             st.metric("Skills Covered", f"{len(have_skills)}/{max(1, len(have_skills) + len(rem_missing))}")
             st.caption("Including simulated gaps")
-
         st.markdown('</div>', unsafe_allow_html=True)
 
         total_bar = max(1, len(have_skills) + len(rem_missing))
@@ -401,12 +415,110 @@ with tab1:
             else:
                 st.caption("No missing skills left in simulation.")
 
+        st.divider()
+        st.subheader("🧭 Multi-Role Readiness Comparison")
+        extra_roles = st.text_input(
+            "Compare additional roles (comma-separated, optional)",
+            placeholder="e.g. Robotics Intern, Product Analyst"
+        )
+        role_rows = compare_target_roles(res, extra_roles_text=extra_roles)
+        if role_rows:
+            st.dataframe(role_rows, use_container_width=True)
+
 
 # --------------------------------------------------
-# TAB 2: JOB & INTERNSHIP HUNT + APPLY READINESS CHECKLIST
+# TAB 2: PORTFOLIO PROOF & CV BULLET BUILDER
 # --------------------------------------------------
 with tab2:
-    st.header("🔎 Role-Matched Opportunities")
+    st.header("Portfolio Proof & Resume Bullet Builder")
+    st.write("Convert missing skills into concrete mini-projects, metrics, and draft resume bullets.")
+
+    cv_cur = st.session_state.get("cv_result")
+    role_ctx = cv_cur.get("target_role", "Target Role") if cv_cur else "Target Role"
+    miss_ctx = list(cv_cur.get("missing_skills", []) or []) if cv_cur else []
+
+    if not cv_cur:
+        st.info("Analyze your CV in Tab 1 first to generate personalized proof briefs from your skill gaps.")
+    else:
+        proof_specs = build_portfolio_proof_specs(miss_ctx, target_role=role_ctx)
+        st.caption(f"Target Role: **{role_ctx}** • Showing actionable proof specs for top missing skills.")
+
+        for spec in proof_specs:
+            p_id = spec["id"]
+            is_ready = p_id in st.session_state.ready_proofs
+
+            with st.container(border=True):
+                top_a, top_b = st.columns([3, 1])
+                with top_a:
+                    st.subheader(f"Skill Gap: {spec['skill']}")
+                with top_b:
+                    checked = st.checkbox("Proof Ready", value=is_ready, key=f"chk_{p_id}")
+                    if checked:
+                        st.session_state.ready_proofs.add(p_id)
+                    else:
+                        st.session_state.ready_proofs.discard(p_id)
+
+                st.write(f"**Mini-Project Brief:** {spec['project_brief']}")
+                st.write(f"**Success Metric:** {spec['metric_target']}")
+                st.code(spec["cv_bullet_draft"], language="text")
+
+        st.divider()
+        st.subheader("Targeted Role Prep (14-Day Plan / CV Rewrite / Interview Qs)")
+        a1, a2, a3 = st.columns(3)
+        with a1:
+            if st.button("Generate 14-Day Plan", type="primary", use_container_width=True):
+                st.session_state.guided_result = {
+                    "kind": "plan",
+                    "role": role_ctx,
+                    "plan": build_14_day_plan(miss_ctx, target_role=role_ctx),
+                }
+                st.rerun()
+        with a2:
+            if st.button("Generate CV Bullet Rewrite", use_container_width=True):
+                q = (
+                    f"Rewrite resume bullets for '{role_ctx}' using strengths "
+                    f"{', '.join((cv_cur.get('matched_skills') or [])[:5]) or 'core skills'} "
+                    f"and addressing gaps {', '.join(miss_ctx[:4]) or 'none'}."
+                )
+                with st.spinner("Generating tailored CV bullets..."):
+                    out = product.answer(q, [])
+                st.session_state.guided_result = {
+                    "kind": "text",
+                    "title": f"Tailored CV Bullets — {role_ctx}",
+                    "content": out.get("answer", ""),
+                }
+                st.rerun()
+        with a3:
+            if st.button("Generate Interview Questions", use_container_width=True):
+                q = (
+                    f"List 6 role-focused interview questions for '{role_ctx}' covering "
+                    f"{', '.join(miss_ctx[:4]) or 'core role topics'} with key points to cover."
+                )
+                with st.spinner("Generating interview questions..."):
+                    out = product.answer(q, [])
+                st.session_state.guided_result = {
+                    "kind": "text",
+                    "title": f"Interview Prep — {role_ctx}",
+                    "content": out.get("answer", ""),
+                }
+                st.rerun()
+
+        gres = st.session_state.get("guided_result")
+        if gres:
+            st.divider()
+            if gres.get("kind") == "plan":
+                for item in gres.get("plan", []):
+                    st.write(f"**{item['days']} — {item['skill']}:** {item['task']}")
+            else:
+                st.subheader(gres.get("title", "Result"))
+                st.markdown(gres.get("content", ""))
+
+
+# --------------------------------------------------
+# TAB 3: JOB & INTERNSHIP HUNT + APPLICATION PIPELINE
+# --------------------------------------------------
+with tab3:
+    st.header("🔎 Role-Matched Opportunities & Pipeline")
 
     f_col, r_col = st.columns([1, 3], gap="large")
 
@@ -505,42 +617,25 @@ with tab2:
                     if j_missing:
                         st.write(f"**Missing for this job:** {', '.join(j_missing)}")
 
-                    with st.expander("Apply Readiness Checklist"):
-                        st.checkbox(
-                            f"Matched skills highlighted ({', '.join(j_matched[:3]) or 'role aligned'})",
-                            value=bool(j_matched),
-                            key=f"chk_m_{idx}"
-                        )
-                        st.checkbox(
-                            f"Gap mitigation noted ({', '.join(j_missing[:2]) or 'none'})",
-                            value=False,
-                            key=f"chk_g_{idx}"
-                        )
-                        st.checkbox(
-                            "CV bullets & interview answers tailored for this listing",
-                            value=False,
-                            key=f"chk_p_{idx}"
-                        )
-
                     b1, b2, b3 = st.columns([1, 1, 2])
                     with b1:
                         if st.button("Save Job", key=f"save_j_{idx}", use_container_width=True):
                             st.session_state.pending_action = {
                                 "action_type": "save_opportunity",
-                                "summary": f"Save '{j_title}' to Saved Jobs.",
-                                "args": {"title": j_title, "url": j_url, "match": f"{j_match:.0f}%"},
+                                "summary": f"Save '{j_title}' to your pipeline.",
+                                "args": {
+                                    "title": j_title,
+                                    "url": j_url,
+                                    "match": f"{j_match:.0f}%",
+                                    "status": "Saved",
+                                },
                             }
                             st.rerun()
 
                     with b2:
                         if st.button("Applied", key=f"app_j_{idx}", use_container_width=True):
-                            if not any(x.get("title") == j_title for x in st.session_state.applied_jobs):
-                                st.session_state.applied_jobs.append({
-                                    "title": j_title,
-                                    "match": f"{j_match:.0f}%",
-                                    "date": datetime.now().strftime("%Y-%m-%d"),
-                                })
-                            st.toast(f"Marked '{j_title}' as Applied")
+                            upsert_pipeline_job(j_title, j_url, f"{j_match:.0f}%", "Applied")
+                            st.toast(f"Updated '{j_title}' → Applied")
                             st.rerun()
 
                     with b3:
@@ -551,7 +646,6 @@ with tab2:
                                 "steps": build_14_day_plan(gaps, target_role=role_lbl),
                             }
                             st.rerun()
-
         else:
             st.info("Search a target role above to see scored job cards.")
 
@@ -562,94 +656,27 @@ with tab2:
             for stp in frm["steps"]:
                 st.write(f"**{stp['days']} — {stp['skill']}:** {stp['task']}")
 
-        if st.session_state.saved_jobs or st.session_state.applied_jobs:
+        if st.session_state.pipeline_jobs:
             st.divider()
-            sc1, sc2 = st.columns(2)
-            with sc1:
-                st.subheader("📌 Saved Jobs")
-                for sj in st.session_state.saved_jobs:
-                    st.write(f"- **{sj.get('title')}** ({sj.get('match', '')})")
-            with sc2:
-                st.subheader("✅ Applied Jobs")
-                for aj in st.session_state.applied_jobs:
-                    st.write(f"- **{aj.get('title')}** ({aj.get('date', '')})")
+            st.subheader("📌 Application Pipeline")
+            for p_idx, pj in enumerate(st.session_state.pipeline_jobs):
+                pc1, pc2, pc3 = st.columns([3, 1, 1])
+                with pc1:
+                    st.write(f"**{pj.get('title')}** ({pj.get('match', 'N/A')})")
+                with pc2:
+                    st.write(f"Status: **{pj.get('status', 'Saved')}**")
+                with pc3:
+                    if st.button("Mark Prep Done", key=f"prep_done_{p_idx}"):
+                        pj["status"] = "Prep Done"
+                        st.rerun()
 
 
 # --------------------------------------------------
-# TAB 3: GUIDED ACTION BUTTONS (NO FREE CHAT BOX)
-# --------------------------------------------------
-with tab3:
-    st.header("Guided Career Actions")
-    st.write("Choose a structured workflow based on your CV and target role.")
-
-    cv_cur = st.session_state.get("cv_result")
-    r_name = cv_cur.get("target_role", "Target Role") if cv_cur else "Target Role"
-    m_list = cv_cur.get("missing_skills", []) if cv_cur else []
-    h_list = cv_cur.get("matched_skills", []) if cv_cur else []
-
-    g1, g2, g3 = st.columns(3)
-
-    with g1:
-        if st.button("Make My 14-Day Learning Plan", type="primary", use_container_width=True):
-            st.session_state.guided_result = {
-                "kind": "plan",
-                "role": r_name,
-                "plan": build_14_day_plan(m_list, target_role=r_name),
-            }
-            st.rerun()
-
-    with g2:
-        if st.button("Rewrite My CV for This Job", use_container_width=True):
-            q = (
-                f"Rewrite resume bullet points for '{r_name}'. "
-                f"Verified strengths: {', '.join(h_list[:6]) or 'none'}. "
-                f"Gaps to address honestly: {', '.join(m_list[:4]) or 'none'}."
-            )
-            with st.spinner("Generating tailored CV bullet rewrites..."):
-                out = product.answer(q, [])
-            st.session_state.guided_result = {
-                "kind": "text",
-                "title": f"CV Bullet Rewrites — {r_name}",
-                "content": out.get("answer", ""),
-            }
-            st.rerun()
-
-    with g3:
-        if st.button("Prepare Me For Interview", use_container_width=True):
-            q = (
-                f"Generate 6 role-specific interview questions for '{r_name}' "
-                f"targeting gaps: {', '.join(m_list[:4]) or 'core skills'}, with strong answer points."
-            )
-            with st.spinner("Generating interview preparation..."):
-                out = product.answer(q, [])
-            st.session_state.guided_result = {
-                "kind": "text",
-                "title": f"Interview Prep — {r_name}",
-                "content": out.get("answer", ""),
-            }
-            st.rerun()
-
-    gres = st.session_state.get("guided_result")
-    if gres:
-        st.divider()
-        if gres.get("kind") == "plan":
-            st.subheader(f"📅 14-Day Learning Plan — {gres.get('role')}")
-            for item in gres.get("plan", []):
-                with st.container(border=True):
-                    st.markdown(f"**{item['days']} — {item['skill']}**")
-                    st.write(item["task"])
-                    st.caption(f"Milestone: {item['milestone']}")
-        else:
-            st.subheader(gres.get("title", "Result"))
-            st.markdown(gres.get("content", ""))
-
-
-# --------------------------------------------------
-# TAB 4: COHORT & CSV EXPORT VIEW
+# TAB 4: COHORT & CSV EXPORT
 # --------------------------------------------------
 with tab4:
     st.header("Cohort & Batch Readiness Summary")
-    st.write("Aggregate view for career offices, bootcamps, or program advisors.")
+    st.write("Aggregate readiness view for career offices, bootcamps, or program advisors.")
 
     recs = st.session_state.get("cohort_records", [])
     if recs:
@@ -693,10 +720,14 @@ if st.session_state.pending_action:
                     product.execute_action(act)
                 if act.get("action_type") == "save_opportunity":
                     a = act.get("args", {})
-                    if not any(x.get("title") == a.get("title") for x in st.session_state.saved_jobs):
-                        st.session_state.saved_jobs.append(a)
+                    upsert_pipeline_job(
+                        title=a.get("title", "Untitled"),
+                        url=a.get("url", ""),
+                        match_str=a.get("match", "N/A"),
+                        status=a.get("status", "Saved"),
+                    )
                 st.session_state.pending_action = None
-                st.session_state.action_notice = "Saved successfully."
+                st.session_state.action_notice = "Saved to pipeline."
                 st.rerun()
             except Exception:
                 st.error("Could not save. Please try again.")
