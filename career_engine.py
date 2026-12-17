@@ -1,4 +1,5 @@
 import re
+from datetime import datetime
 
 
 def _tokenize(text: str) -> set[str]:
@@ -53,12 +54,11 @@ def is_skill_matched(skill: str, text_corpus: str) -> bool:
 
 
 def simulate_readiness_with_gains(cv_result: dict | None, simulated_skills: list[str]) -> dict:
-    """Simulated skills مکمل کرنے کے بعد نیا Readiness Score اور ATS اسکور نکالتا ہے۔"""
     if not cv_result:
         return {
             "score": 0.0,
             "ats_10": 0,
-            "have_count": 0,
+            "have_list": [],
             "missing_after": [],
             "reason": "Upload a CV to calculate readiness.",
         }
@@ -239,3 +239,60 @@ def build_14_day_plan(missing_skills: list[str], target_role: str = "") -> list[
             break
 
     return plan
+
+
+def build_readiness_report_markdown(
+    cv_result: dict | None,
+    sim_data: dict | None,
+    saved_jobs: list[dict],
+    applied_jobs: list[dict],
+) -> str:
+    """Downloadable readiness & action summary report banata hai."""
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+    if not cv_result:
+        return f"# SkillPath AI Readiness Report\nGenerated: {now_str}\n\nNo CV analyzed yet.\n"
+
+    role = cv_result.get("target_role", "Target Role")
+    base_score = float(cv_result.get("match_percentage", 0.0))
+    proj_score = float(sim_data.get("score", base_score)) if sim_data else base_score
+    ats_10 = sim_data.get("ats_10", 0) if sim_data else 0
+    have_list = sim_data.get("have_list", cv_result.get("matched_skills", [])) if sim_data else cv_result.get("matched_skills", [])
+    miss_list = sim_data.get("missing_after", cv_result.get("missing_skills", [])) if sim_data else cv_result.get("missing_skills", [])
+
+    plan = build_14_day_plan(cv_result.get("missing_skills", []) or [], target_role=role)
+
+    lines = [
+        "# SkillPath AI — Role Readiness & Action Report",
+        f"**Generated:** {now_str}",
+        f"**Target Role:** {role}",
+        f"**Baseline Readiness Score:** {base_score:.0f}%",
+        f"**Projected Readiness Score:** {proj_score:.0f}%",
+        f"**Estimated ATS Alignment:** {ats_10}/10",
+        "",
+        "## Skills Covered",
+        ", ".join(have_list) if have_list else "None recorded",
+        "",
+        "## Remaining Skill Gaps",
+        ", ".join(miss_list) if miss_list else "None",
+        "",
+        "## 14-Day Action Plan",
+    ]
+
+    for item in plan:
+        lines.append(f"- **{item['days']} ({item['skill']}):** {item['task']} — *Milestone:* {item['milestone']}")
+
+    lines.extend(["", "## Saved Jobs"])
+    if saved_jobs:
+        for j in saved_jobs:
+            lines.append(f"- {j.get('title', 'Untitled')} ({j.get('match', 'N/A')}) — {j.get('url', '')}")
+    else:
+        lines.append("- None")
+
+    lines.extend(["", "## Applied Jobs"])
+    if applied_jobs:
+        for j in applied_jobs:
+            lines.append(f"- {j.get('title', 'Untitled')} ({j.get('match', 'N/A')}) — Applied: {j.get('date', '')}")
+    else:
+        lines.append("- None")
+
+    return "\n".join(lines) + "\n"
