@@ -1,6 +1,8 @@
 import streamlit as st
 import sys
 import os
+import io
+import csv
 from datetime import datetime
 
 PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -17,6 +19,7 @@ try:
         filter_opportunities,
         build_14_day_plan,
         simulate_readiness_with_gains,
+        build_readiness_report_markdown,
         is_skill_matched,
     )
 except ImportError:
@@ -155,11 +158,38 @@ defaults = {
     "guided_result": None,
     "pending_action": None,
     "action_notice": None,
+    "cohort_records": [
+        {"candidate": "Sample Student A", "role": "ML / AI Intern", "readiness": 68.0, "top_gap": "SQL"},
+        {"candidate": "Sample Student B", "role": "ML / AI Intern", "readiness": 52.0, "top_gap": "Git & GitHub"},
+        {"candidate": "Sample Student C", "role": "Embedded Intern", "readiness": 74.0, "top_gap": "PCB Design"},
+    ],
 }
 
 for k, v in defaults.items():
     if k not in st.session_state:
         st.session_state[k] = v
+
+
+def sync_cohort_record(cv_res: dict):
+    role_val = cv_res.get("target_role", "Target Role")
+    score_val = float(cv_res.get("match_percentage", 0.0))
+    missing_list = list(cv_res.get("missing_skills", []) or [])
+    top_gap_val = missing_list[0] if missing_list else "None"
+    label = f"Current CV ({role_val})"
+
+    for rec in st.session_state.cohort_records:
+        if rec["candidate"] == label:
+            rec["readiness"] = score_val
+            rec["top_gap"] = top_gap_val
+            return
+
+    st.session_state.cohort_records.append({
+        "candidate": label,
+        "role": role_val,
+        "readiness": score_val,
+        "top_gap": top_gap_val,
+    })
+
 
 # Header + "Why Not Just ChatGPT?" strip
 st.markdown("""
@@ -172,21 +202,21 @@ st.markdown("""
 st.markdown("""
 <div class="diff-strip">
     <div class="diff-box">
-        <div class="diff-title">1. Measurable Score & Gap Simulation</div>
+        <div class="diff-title">1. Measurable Score & Gap Simulator</div>
         <div class="diff-desc">ChatGPT gives generic tips. SkillPath scores your CV for a target role and simulates how closing gaps raises your readiness %.</div>
     </div>
     <div class="diff-box">
-        <div class="diff-title">2. Job Cards With Fit & Missing Skills</div>
-        <div class="diff-desc">No raw prompt dumping. Every job shows Match %, why it fits, what skill is missing, and Save/Applied/Roadmap actions.</div>
+        <div class="diff-title">2. Job Cards With Fit & Apply Checklist</div>
+        <div class="diff-desc">No raw prompt dumping. Every job shows Match %, why it fits, missing skills, apply readiness checklist, and Save/Applied/Roadmap actions.</div>
     </div>
     <div class="diff-box">
-        <div class="diff-title">3. Persistent Progress & Action State</div>
-        <div class="diff-desc">Tracks score progression, saved/applied jobs, and structured 14-day plans, CV rewrites, and interview prep.</div>
+        <div class="diff-title">3. Exportable Report & Cohort Tracker</div>
+        <div class="diff-desc">Download a structured readiness & action report, track saved/applied jobs, and view batch readiness summaries.</div>
     </div>
 </div>
 """, unsafe_allow_html=True)
 
-# Sidebar tracker
+# Sidebar tracker + Report download
 with st.sidebar:
     st.title("🎓 SkillPath AI")
     st.caption("Structured Readiness Workspace")
@@ -209,11 +239,29 @@ with st.sidebar:
     st.write(f"**Saved Opportunities:** {saved_cnt}")
     st.write(f"**Applied Opportunities:** {applied_cnt}")
 
+    if cv_cur:
+        sim_preview = simulate_readiness_with_gains(cv_cur, st.session_state.get("simulated_completed", []))
+        report_md = build_readiness_report_markdown(
+            cv_result=cv_cur,
+            sim_data=sim_preview,
+            saved_jobs=st.session_state.get("saved_jobs", []),
+            applied_jobs=st.session_state.get("applied_jobs", []),
+        )
+        st.divider()
+        st.download_button(
+            label="📥 Download Readiness Report",
+            data=report_md,
+            file_name="skillpath_readiness_report.md",
+            mime="text/markdown",
+            use_container_width=True,
+        )
+
 # Tabs
-tab1, tab2, tab3 = st.tabs([
+tab1, tab2, tab3, tab4 = st.tabs([
     "📊 Readiness & Gap Simulator",
     "🔎 Job & Internship Hunt",
     "⚡ Guided Action Plans",
+    "🏫 Cohort & Export View",
 ])
 
 # --------------------------------------------------
@@ -262,6 +310,7 @@ with tab1:
                         "role": raw_res.get("target_role", target_role.strip()),
                         "score": float(raw_res.get("match_percentage", 0.0)),
                     })
+                    sync_cohort_record(raw_res)
                 st.success("Readiness score calculated!")
             except Exception:
                 st.session_state.cv_result = None
@@ -274,9 +323,8 @@ with tab1:
 
         st.divider()
 
-        # Live Gap Simulator selector
         st.subheader("🎛️ Simulate Closing Skill Gaps")
-        st.caption("Select missing skills you plan to complete to preview your projected Readiness Score.")
+        st.caption("Select missing skills to preview how closing gaps raises your Readiness Score.")
 
         selected_sim = st.multiselect(
             "Select missing skills to simulate completion",
@@ -291,7 +339,6 @@ with tab1:
         have_skills = sim_data["have_list"]
         rem_missing = sim_data["missing_after"]
 
-        # Main Score Card
         st.markdown('<div class="score-panel">', unsafe_allow_html=True)
         c1, c2, c3 = st.columns([2, 1, 1])
 
@@ -319,7 +366,6 @@ with tab1:
 
         st.markdown('</div>', unsafe_allow_html=True)
 
-        # Green vs Red Gap Bar
         total_bar = max(1, len(have_skills) + len(rem_missing))
         green_pct = int(round((len(have_skills) / total_bar) * 100))
         red_pct = 100 - green_pct
@@ -357,7 +403,7 @@ with tab1:
 
 
 # --------------------------------------------------
-# TAB 2: JOB & INTERNSHIP HUNT
+# TAB 2: JOB & INTERNSHIP HUNT + APPLY READINESS CHECKLIST
 # --------------------------------------------------
 with tab2:
     st.header("🔎 Role-Matched Opportunities")
@@ -458,6 +504,23 @@ with tab2:
 
                     if j_missing:
                         st.write(f"**Missing for this job:** {', '.join(j_missing)}")
+
+                    with st.expander("Apply Readiness Checklist"):
+                        st.checkbox(
+                            f"Matched skills highlighted ({', '.join(j_matched[:3]) or 'role aligned'})",
+                            value=bool(j_matched),
+                            key=f"chk_m_{idx}"
+                        )
+                        st.checkbox(
+                            f"Gap mitigation noted ({', '.join(j_missing[:2]) or 'none'})",
+                            value=False,
+                            key=f"chk_g_{idx}"
+                        )
+                        st.checkbox(
+                            "CV bullets & interview answers tailored for this listing",
+                            value=False,
+                            key=f"chk_p_{idx}"
+                        )
 
                     b1, b2, b3 = st.columns([1, 1, 2])
                     with b1:
@@ -579,6 +642,35 @@ with tab3:
         else:
             st.subheader(gres.get("title", "Result"))
             st.markdown(gres.get("content", ""))
+
+
+# --------------------------------------------------
+# TAB 4: COHORT & CSV EXPORT VIEW
+# --------------------------------------------------
+with tab4:
+    st.header("Cohort & Batch Readiness Summary")
+    st.write("Aggregate view for career offices, bootcamps, or program advisors.")
+
+    recs = st.session_state.get("cohort_records", [])
+    if recs:
+        avg_r = sum(float(r.get("readiness", 0.0)) for r in recs) / len(recs)
+        m1, m2 = st.columns(2)
+        m1.metric("Profiles in Summary", len(recs))
+        m2.metric("Average Readiness", f"{avg_r:.0f}%")
+
+        st.dataframe(recs, use_container_width=True)
+
+        csv_buf = io.StringIO()
+        writer = csv.DictWriter(csv_buf, fieldnames=["candidate", "role", "readiness", "top_gap"])
+        writer.writeheader()
+        writer.writerows(recs)
+
+        st.download_button(
+            label="📄 Export Cohort CSV",
+            data=csv_buf.getvalue(),
+            file_name="skillpath_cohort_summary.csv",
+            mime="text/csv",
+        )
 
 
 # --------------------------------------------------
