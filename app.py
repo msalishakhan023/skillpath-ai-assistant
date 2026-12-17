@@ -22,6 +22,7 @@ from career_engine import (
     score_opportunity,
     filter_opportunities,
     build_skill_roadmap,
+    is_skill_matched,
 )
 
 st.set_page_config(
@@ -108,6 +109,8 @@ defaults = {
     "action_notice": None,
     "job_search_results": [],
     "job_search_query": "",
+    "saved_opportunities": [],
+    "completed_roadmap_steps": set(),
 }
 
 for key, value in defaults.items():
@@ -183,30 +186,36 @@ def save_feedback(message_index, rating):
 
 
 # --------------------------------------------------
-# 5. HEADER
+# 5. HEADER & SIDEBAR TRACKER
 # --------------------------------------------------
 
 st.markdown("""
 <div class="hero">
     <h1>🎓 SkillPath AI</h1>
     <p>Your AI-powered career and skill matching assistant.</p>
-    <p>Discover your strengths, identify missing skills,
-    and take the next step in your career.</p>
+    <p>Role-specific skill gap diagnostics, actionable portfolio roadmaps,
+    and guided opportunity tracking.</p>
 </div>
 """, unsafe_allow_html=True)
 
 with st.sidebar:
     st.title("🎓 SkillPath AI")
-    st.caption("Your career development companion")
+    st.caption("Structured Career & Skill Workspace")
 
     st.divider()
 
-    st.markdown("### Explore SkillPath")
+    st.markdown("### Readiness Snapshot")
+    cv_active = st.session_state.get("cv_result")
+    saved_count = len(st.session_state.get("saved_opportunities", []))
+    done_steps = len(st.session_state.get("completed_roadmap_steps", set()))
 
-    st.write("📄 CV Analyzer")
-    st.write("💬 Career Assistant")
-    st.write("🎯 Skill Gap Analysis")
-    st.write("🔎 Job & Internship Hunt")
+    if cv_active:
+        st.write(f"**Target Role:** {cv_active.get('target_role', 'N/A')}")
+        st.write(f"**Saved Opportunities:** {saved_count}")
+        st.write(f"**Roadmap Milestones Done:** {done_steps}")
+    else:
+        st.caption("Upload & analyze a CV to track role readiness.")
+        st.write(f"**Saved Opportunities:** {saved_count}")
 
     st.divider()
 
@@ -221,7 +230,7 @@ with st.sidebar:
 # --------------------------------------------------
 
 tabs = st.tabs([
-    "📄 CV Analyzer",
+    "📄 CV & Roadmap",
     "💬 Career Assistant",
     "🔎 Job & Internship Hunt"
 ])
@@ -232,16 +241,16 @@ job_tab = tabs[2]
 
 
 # --------------------------------------------------
-# 7. CV ANALYZER
+# 7. CV ANALYZER & ACTIONABLE ROADMAP
 # --------------------------------------------------
 
 with cv_tab:
 
-    st.header("Analyze Your CV")
+    st.header("Analyze Your CV & Build Action Roadmap")
     st.write(
-        "Upload your CV and select your target career. "
-        "SkillPath AI will identify your existing skills "
-        "and compare them with career requirements."
+        "Upload your CV and specify your target role. "
+        "SkillPath AI maps your profile against role requirements, "
+        "highlights gaps, and turns them into weekly portfolio deliverables."
     )
 
     st.info(
@@ -291,12 +300,34 @@ with cv_tab:
                     "Analyzing your CV and comparing career skills..."
                 ):
 
-                    st.session_state.cv_result = (
-                        analyze_cv_for_role(
-                            uploaded_file=uploaded_cv,
-                            target_role=target_role.strip()
-                        )
+                    raw_res = analyze_cv_for_role(
+                        uploaded_file=uploaded_cv,
+                        target_role=target_role.strip()
                     )
+
+                    # Re-check matching using improved skill matcher if analyzer returned low/empty matches
+                    extracted_skills = raw_res.get("extracted_skills", [])
+                    required_skills = raw_res.get("required_skills", [])
+                    if extracted_skills and required_skills:
+                        cv_corpus = " ".join(str(s) for s in extracted_skills)
+                        re_matched = [
+                            req for req in required_skills
+                            if is_skill_matched(str(req), cv_corpus)
+                        ]
+                        re_missing = [
+                            req for req in required_skills
+                            if req not in re_matched
+                        ]
+                        if len(re_matched) > raw_res.get("skills_matched", 0):
+                            raw_res["matched_skills"] = re_matched
+                            raw_res["missing_skills"] = re_missing
+                            raw_res["skills_matched"] = len(re_matched)
+                            raw_res["match_percentage"] = round(
+                                (len(re_matched) / len(required_skills)) * 100, 1
+                            )
+
+                    st.session_state.cv_result = raw_res
+                    st.session_state.completed_roadmap_steps = set()
 
                 st.success("Your CV analysis is complete!")
 
@@ -382,22 +413,39 @@ with cv_tab:
             st.divider()
             st.subheader("🗺️ Actionable Skill Roadmap")
             st.caption(
-                "Turn missing skills into concrete portfolio proof "
-                "instead of passive reading."
+                "Check off milestones as you build proof for each skill gap."
             )
             roadmap = build_skill_roadmap(
                 result["missing_skills"],
                 result.get("target_role", "")
             )
+
+            done_count = 0
             for step_item in roadmap:
+                step_key = f"{result.get('target_role', '')}_{step_item['step']}_{step_item['skill']}"
+                is_done = step_key in st.session_state.completed_roadmap_steps
+
                 with st.container(border=True):
-                    st.markdown(
-                        f"**{step_item['week']} — {step_item['skill']}**"
+                    checked = st.checkbox(
+                        f"**{step_item['week']} — {step_item['skill']}**",
+                        value=is_done,
+                        key=f"chk_{step_key}"
                     )
+                    if checked:
+                        st.session_state.completed_roadmap_steps.add(step_key)
+                        done_count += 1
+                    else:
+                        st.session_state.completed_roadmap_steps.discard(step_key)
+
                     st.write(f"**Action:** {step_item['action']}")
                     st.caption(
                         f"Portfolio Deliverable: {step_item['proof']}"
                     )
+
+            st.progress(done_count / len(roadmap))
+            st.caption(
+                f"Roadmap Progress: {done_count} of {len(roadmap)} milestones completed."
+            )
 
         st.divider()
 
@@ -423,9 +471,16 @@ with chat_tab:
     st.header("Your Career Assistant")
 
     st.write(
-        "Ask questions about career paths, skills, "
-        "job preparation, and professional development."
+        "Ask targeted questions about role preparation, "
+        "project scoping, technical interviews, and skill gaps."
     )
+
+    cv_ctx = st.session_state.get("cv_result")
+    if cv_ctx:
+        st.caption(
+            f"Active CV Context: Target Role = **{cv_ctx.get('target_role', '')}** | "
+            f"Missing Skills = {', '.join(cv_ctx.get('missing_skills', [])[:5]) or 'None'}"
+        )
 
     for i, message in enumerate(st.session_state.messages):
 
@@ -533,8 +588,8 @@ with job_tab:
 
     st.header("🔎 Find Your Next Opportunity")
     st.write(
-        "Discover jobs and internships matched to your "
-        "skills, experience, and career goals."
+        "Discover roles scored against your CV skills, "
+        "filtered by your thresholds, and queued for confirmation."
     )
 
     filter_col, results_col = st.columns(
@@ -616,11 +671,11 @@ with job_tab:
                 cv_result = st.session_state.get("cv_result")
 
                 if cv_result:
-                    target_role = cv_result.get("target_role", "")
+                    target_role_val = cv_result.get("target_role", "")
                     extracted_skills = cv_result.get("extracted_skills", [])
 
-                    if target_role:
-                        query_parts.append(target_role)
+                    if target_role_val:
+                        query_parts.append(target_role_val)
 
                     if extracted_skills:
                         query_parts.append(" ".join(extracted_skills[:8]))
@@ -767,6 +822,15 @@ with job_tab:
                     "career recommendations in a later step."
                 )
 
+        if st.session_state.saved_opportunities:
+            st.divider()
+            st.subheader("📁 Saved Opportunities Queue")
+            for idx, saved in enumerate(st.session_state.saved_opportunities, start=1):
+                st.write(
+                    f"{idx}. **{saved.get('title', 'Untitled')}** "
+                    f"(Fit: {saved.get('fit_score', 'N/A')}) — {saved.get('url', '')}"
+                )
+
 
 # --------------------------------------------------
 # 10. MCP HUMAN CONFIRMATION GATE
@@ -807,6 +871,11 @@ if st.session_state.pending_action:
 
                     confirmation_result = product.execute_action(
                         action
+                    )
+
+                if action.get("action_type") == "save_opportunity":
+                    st.session_state.saved_opportunities.append(
+                        action.get("args", {})
                     )
 
                 st.session_state.pending_action = None
