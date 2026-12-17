@@ -1,4 +1,3 @@
-
 import streamlit as st
 import sys
 import os
@@ -19,6 +18,11 @@ if PROJECT_DIR not in sys.path:
 
 import product
 from cv_analyzer import analyze_cv_for_role
+from career_engine import (
+    score_opportunity,
+    filter_opportunities,
+    build_skill_roadmap,
+)
 
 st.set_page_config(
     page_title="SkillPath AI",
@@ -101,7 +105,9 @@ defaults = {
     "pending_action": None,
     "feedback_given": set(),
     "cv_result": None,
-    "action_notice": None
+    "action_notice": None,
+    "job_search_results": [],
+    "job_search_query": "",
 }
 
 for key, value in defaults.items():
@@ -204,7 +210,6 @@ with st.sidebar:
 
     st.divider()
 
-
     st.caption(
         "Powered by RAG, Large Language Models, "
         "and Model Context Protocol (MCP)."
@@ -303,7 +308,6 @@ with cv_tab:
                     "Please check the file and try again."
                 )
 
-    # Display analysis results
     result = st.session_state.cv_result
 
     if result:
@@ -374,6 +378,27 @@ with cv_tab:
             else:
                 st.write("All identified requirements matched!")
 
+        if result.get("missing_skills"):
+            st.divider()
+            st.subheader("🗺️ Actionable Skill Roadmap")
+            st.caption(
+                "Turn missing skills into concrete portfolio proof "
+                "instead of passive reading."
+            )
+            roadmap = build_skill_roadmap(
+                result["missing_skills"],
+                result.get("target_role", "")
+            )
+            for step_item in roadmap:
+                with st.container(border=True):
+                    st.markdown(
+                        f"**{step_item['week']} — {step_item['skill']}**"
+                    )
+                    st.write(f"**Action:** {step_item['action']}")
+                    st.caption(
+                        f"Portfolio Deliverable: {step_item['proof']}"
+                    )
+
         st.divider()
 
         with st.expander("View all extracted CV skills"):
@@ -402,7 +427,6 @@ with chat_tab:
         "job preparation, and professional development."
     )
 
-    # Display chat history
     for i, message in enumerate(st.session_state.messages):
 
         with st.chat_message(message["role"]):
@@ -449,7 +473,6 @@ with chat_tab:
         "Ask SkillPath AI about your career..."
     )
 
-    
     if question:
 
         st.session_state.messages.append({
@@ -457,7 +480,6 @@ with chat_tab:
             "content": question
         })
 
-        # Display the user's message immediately
         with st.chat_message("user"):
             st.markdown(question)
 
@@ -494,7 +516,7 @@ with chat_tab:
                 )
 
             st.rerun()
-            
+
         except Exception as e:
             st.error(
                 "Sorry, something went wrong while "
@@ -568,8 +590,6 @@ with job_tab:
             step=5000
         )
 
-    
-    
     with results_col:
 
         search_query = st.text_input(
@@ -583,18 +603,16 @@ with job_tab:
             use_container_width=True
         )
 
-        if "job_search_results" not in st.session_state:
-            st.session_state.job_search_results = []
-
         if search_button:
 
             if not search_query.strip():
-                st.warning("Please enter a job title, career, or skill to search.")
+                st.warning(
+                    "Please enter a job title, career, or skill to search."
+                )
 
             else:
                 query_parts = [search_query.strip()]
 
-                # Add CV information if available
                 cv_result = st.session_state.get("cv_result")
 
                 if cv_result:
@@ -630,39 +648,108 @@ with job_tab:
                     st.session_state.job_search_query = final_query
 
                 except Exception as e:
-                    st.error("Unable to search for opportunities. Please try again.")
+                    st.error(
+                        "Unable to search for opportunities. Please try again."
+                    )
                     st.caption(str(e))
 
         results = st.session_state.job_search_results
 
         if results:
-            st.subheader("🎯 Opportunities Found")
+            cv_data = st.session_state.get("cv_result")
+            scored = [
+                score_opportunity(
+                    item=r,
+                    cv_result=cv_data,
+                    skill_filter_text=skill_filter
+                )
+                for r in results
+            ]
+
+            filtered_results = filter_opportunities(
+                scored_items=scored,
+                min_match=min_match,
+                min_salary=min_salary,
+                max_salary=max_salary,
+                cv_loaded=bool(cv_data)
+            )
+
+            st.subheader("🎯 Matched Opportunities")
 
             st.caption(
                 f"Search: {st.session_state.get('job_search_query', '')}"
             )
 
-            st.write(f"Found {len(results)} search results.")
+            st.write(
+                f"Showing {len(filtered_results)} of {len(results)} results "
+                f"(Min Match: {min_match}%)."
+            )
 
-            for i, item in enumerate(results):
+            if not filtered_results:
+                st.warning(
+                    "No opportunities matched your current slider thresholds. "
+                    "Try lowering Minimum Match Score or adjusting salary range."
+                )
+
+            for i, item in enumerate(filtered_results):
                 with st.container(border=True):
+                    top_c1, top_c2 = st.columns([4, 1])
 
-                    st.subheader(
-                        item.get("title", "Untitled Opportunity")
-                    )
+                    with top_c1:
+                        st.subheader(
+                            item.get("title", "Untitled Opportunity")
+                        )
+                        st.caption(item.get("url", ""))
 
-                    st.caption(item.get("url", ""))
+                    with top_c2:
+                        st.metric(
+                            "Fit Score",
+                            f"{item.get('match_score', 0):.0f}%"
+                        )
 
                     st.write(
                         item.get("content", "No description available.")
                     )
 
-                    url = item.get("url", "")
-
-                    if url.startswith(("https://", "http://")):
+                    if item.get("matched_skills"):
                         st.markdown(
-                            f"[View Original Opportunity]({url})"
+                            "**Matched Skills:** "
+                            + ", ".join(item["matched_skills"])
                         )
+
+                    if item.get("estimated_salary_pkr"):
+                        st.caption(
+                            f"Detected Compensation: ~PKR {item['estimated_salary_pkr']:,}"
+                        )
+
+                    btn_col1, btn_col2 = st.columns([1, 2])
+
+                    with btn_col1:
+                        if st.button(
+                            "📌 Queue for Save",
+                            key=f"queue_job_{i}"
+                        ):
+                            st.session_state.pending_action = {
+                                "action_type": "save_opportunity",
+                                "summary": (
+                                    f"Save opportunity "
+                                    f"'{item.get('title', 'Untitled')}' "
+                                    f"for follow-up."
+                                ),
+                                "args": {
+                                    "title": item.get("title", "Untitled"),
+                                    "url": item.get("url", ""),
+                                    "fit_score": f"{item.get('match_score', 0):.0f}%"
+                                }
+                            }
+                            st.rerun()
+
+                    with btn_col2:
+                        url = item.get("url", "")
+                        if url.startswith(("https://", "http://")):
+                            st.markdown(
+                                f"[View Original Opportunity]({url})"
+                            )
 
                     st.caption(
                         "Verify the original listing for application "
@@ -679,6 +766,7 @@ with job_tab:
                     "Tip: Analyze your CV first to enable personalized "
                     "career recommendations in a later step."
                 )
+
 
 # --------------------------------------------------
 # 10. MCP HUMAN CONFIRMATION GATE
