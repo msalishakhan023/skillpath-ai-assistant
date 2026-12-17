@@ -11,7 +11,6 @@ def _normalize_skill(skill: str) -> str:
 
 
 def is_skill_matched(skill: str, text_corpus: str) -> bool:
-    """Exact, phrase, ya meaningful token overlap se check karta hai ke skill match hui ya nahi."""
     norm = _normalize_skill(skill)
     corpus_low = (text_corpus or "").lower()
     if not norm or not corpus_low:
@@ -53,35 +52,58 @@ def is_skill_matched(skill: str, text_corpus: str) -> bool:
     return False
 
 
-def compute_ats_estimate(cv_result: dict | None) -> dict:
-    """CV readiness aur required skills ke hisab se ATS pass estimate (out of 10) nikalta hai."""
+def simulate_readiness_with_gains(cv_result: dict | None, simulated_skills: list[str]) -> dict:
+    """Simulated skills مکمل کرنے کے بعد نیا Readiness Score اور ATS اسکور نکالتا ہے۔"""
     if not cv_result:
-        return {"score_out_of_10": 0, "reason": "Upload a CV to evaluate ATS alignment."}
+        return {
+            "score": 0.0,
+            "ats_10": 0,
+            "have_count": 0,
+            "missing_after": [],
+            "reason": "Upload a CV to calculate readiness.",
+        }
 
-    req = cv_result.get("required_skills", []) or []
-    matched = cv_result.get("matched_skills", []) or []
-    missing = cv_result.get("missing_skills", []) or []
-    extracted = cv_result.get("extracted_skills", []) or []
+    base_have = list(cv_result.get("matched_skills", []) or [])
+    base_miss = list(cv_result.get("missing_skills", []) or [])
+    req = list(cv_result.get("required_skills", []) or [])
+
+    sim_set = {_normalize_skill(s) for s in simulated_skills}
+
+    new_have = list(base_have)
+    still_missing = []
+
+    for m in base_miss:
+        if _normalize_skill(m) in sim_set:
+            if m not in new_have:
+                new_have.append(m)
+        else:
+            still_missing.append(m)
 
     if req:
-        ratio = len(matched) / max(len(req), 1)
-        score_10 = max(1, min(10, round(ratio * 10)))
+        score = round((len(new_have) / max(len(req), 1)) * 100, 1)
+        score = min(100.0, score)
+        ats_10 = max(1, min(10, round((len(new_have) / max(len(req), 1)) * 10)))
     else:
-        score_10 = max(2, min(8, len(extracted)))
+        total = max(1, len(new_have) + len(still_missing))
+        score = round((len(new_have) / total) * 100, 1)
+        ats_10 = max(2, min(10, round(score / 10)))
 
-    top_missing = ", ".join(str(s) for s in missing[:2]) if missing else "none"
-    if score_10 >= 7:
-        reason = f"Strong keyword alignment for this role; polish {top_missing} impact bullets to reach top tier."
-    elif score_10 >= 4:
-        reason = f"Moderate keyword alignment; add role-specific proof for {top_missing} to pass stricter ATS filters."
+    if still_missing:
+        top_g = ", ".join(str(x) for x in still_missing[:2])
+        reason = f"Add proof for {top_g} to reach higher role alignment."
     else:
-        reason = f"Low role-keyword coverage; add explicit skills and project evidence for {top_missing}."
+        reason = "All core role requirements are covered in your profile."
 
-    return {"score_out_of_10": score_10, "reason": reason}
+    return {
+        "score": score,
+        "ats_10": ats_10,
+        "have_list": new_have,
+        "missing_after": still_missing,
+        "reason": reason,
+    }
 
 
 def extract_salary_pkr(text: str):
-    """Text se PKR figure nikalne ki koshish karta hai."""
     if not text:
         return None
 
@@ -103,7 +125,6 @@ def extract_salary_pkr(text: str):
 
 
 def score_opportunity(item: dict, cv_result: dict | None, skill_filter_text: str = "") -> dict:
-    """Har job/internship item ko CV skills ke mutabiq Match %, Matched Skills aur Missing Skills deta hai."""
     title = item.get("title", "")
     content = item.get("content", "")
     combined_text = f"{title} {content}"
@@ -122,17 +143,13 @@ def score_opportunity(item: dict, cv_result: dict | None, skill_filter_text: str
             if isinstance(s, str) and s.strip()
         ]
 
-    extra_skills = [
-        s.strip() for s in skill_filter_text.split(",") if s.strip()
-    ]
-
+    extra_skills = [s.strip() for s in skill_filter_text.split(",") if s.strip()]
     candidate_skills = list(dict.fromkeys(extracted_skills + extra_skills))
 
     matched_user_skills = [
         skill for skill in candidate_skills if is_skill_matched(skill, combined_text)
     ]
 
-    # Missing skills for THIS specific job: role requirements not found in user's CV and not matched in job text
     user_corpus = " ".join(candidate_skills)
     missing_for_job = []
     for req_skill in required_skills:
@@ -178,7 +195,6 @@ def filter_opportunities(
     max_salary: int = 300000,
     cv_loaded: bool = False,
 ) -> list[dict]:
-    """Sliders ke mutabiq scored opportunities ko filter aur sort karta hai."""
     filtered = []
 
     for item in scored_items:
@@ -201,11 +217,10 @@ def filter_opportunities(
 
 
 def build_14_day_plan(missing_skills: list[str], target_role: str = "") -> list[dict]:
-    """Missing skills ke liye 14-day structured learning plan banata hai."""
     role = target_role.strip() or "Target Role"
     skills = [s.strip() for s in missing_skills if s.strip()][:4]
     if not skills:
-        skills = [f"{role} Core Fundamentals", "Portfolio Capstone"]
+        skills = [f"{role} Core Practice", "Portfolio Project"]
 
     plan = []
     days_per_skill = max(2, 14 // len(skills))
@@ -216,8 +231,8 @@ def build_14_day_plan(missing_skills: list[str], target_role: str = "") -> list[
         plan.append({
             "days": f"Days {current_day}-{end_day}",
             "skill": sk,
-            "task": f"Study {sk} core concepts, build one working exercise for {role}, and document steps in GitHub.",
-            "milestone": f"Push working code/notes for {sk} and update CV/tracker.",
+            "task": f"Build one hands-on deliverable in {sk} aligned with {role} and document real output.",
+            "milestone": f"Completed {sk} proof added to portfolio.",
         })
         current_day = end_day + 1
         if current_day > 14:
