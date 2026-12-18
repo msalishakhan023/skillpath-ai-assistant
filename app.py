@@ -1211,18 +1211,18 @@ with tab5:
         log_event("answer", question, out.get("answer", ""), f"{secs:.2f}s")
         st.rerun()
 
-   if os.path.exists("feedback_log.csv"):
-    with open("feedback_log.csv", "rb") as f:
-        st.download_button(
-            "⬇️ Download feedback_log.csv",
-            data=f.read(),
-            file_name="feedback_log.csv",
-            mime="text/csv",
-            key="dl_feedback_log",
-        )
-else:
-    st.caption("No feedback_log.csv yet — ask a question and click 👍/👎 first.")
-
+    # --- Download feedback log (inside tab5, 4-space indent) ---
+    if os.path.exists("feedback_log.csv"):
+        with open("feedback_log.csv", "rb") as f:
+            st.download_button(
+                "⬇️ Download feedback_log.csv",
+                data=f.read(),
+                file_name="feedback_log.csv",
+                mime="text/csv",
+                key="dl_feedback_log",
+            )
+    else:
+        st.caption("No feedback_log.csv yet — ask a question and click 👍/👎 first.")
 
 # --------------------------------------------------
 # MCP HUMAN CONFIRMATION GATE
