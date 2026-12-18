@@ -707,20 +707,18 @@ SkillPath AI is an AI-powered career and skill-matching platform designed to hel
 
 **Riskiest assumption:** Students will trust AI-generated career recommendations when supporting sources are provided and actions such as saving opportunities require explicit confirmation.
 
-**Application:** [[Add deployed Streamlit application link](https://skillpath-ai-assistant-bxebsxdeizfzxkjhjqqwkz.streamlit.app/)]
+**Application:** [SkillPath AI on Streamlit Cloud]( https://skillpath-ai-assistant-bxebsxdeizfzxkjhjqqwkz.streamlit.app/)
 
 ## 2. User Testing
 
-The planned user-testing group consists of university students and fresh graduates.
+The user-testing group consisted of five university students (juniors).
 
 Testing tasks:
 - T1: Explore career guidance using Career Assistant.
 - T2: Upload a CV and identify missing skills for a selected role.
 - T3: Prepare an internship opportunity for saving and review the confirmation step.
 
-An internal developer pilot was conducted, and all three tasks were completed successfully. This is recorded separately from external participant testing.
-
-External user sessions, consent records, SUS responses, and participant feedback are pending.
+All five external participants completed all three tasks (15/15) with some facilitator guidance. Consent was recorded before each session.
 
 ## 3. Evaluation Results
 
@@ -729,24 +727,52 @@ External user sessions, consent records, SUS responses, and participant feedback
 | Prompt evaluation | Prompt B factual accuracy: 93.75% (16 scored responses) |
 | Week 10 retrieval | Hybrid Recall@4: 1.00; MRR: 0.914 |
 | Week 11 MCP agent | 24/24 successful runs |
-| Week 12 developer pilot | 3/3 tasks completed |
+| Week 12 user testing | 15/15 task completions (100% with facilitator support) |
+| Week 12 SUS | Average 82 / 100 (range 80–87.5) |
 
-External user-testing metrics and SUS mean are pending.
+**Task success with 95% adjusted Wald intervals:**
+- T1 – Career Exploration: 5/5 (57% to 100%)
+- T2 – CV Analysis: 5/5 (57% to 100%)
+- T3 – Save Opportunity (Confirmation Gate): 5/5 (57% to 100%)
 
 ## 4. Usage Signals
 
-The application usage log (`feedback_log.csv`) was not available during this analysis. Therefore, question counts, user feedback percentages, and p95 response latency are pending collection from the deployed application.
+Recorded manually during testing (automated `feedback_log.csv` was not retrieved from the deployed container):
 
-## 5. Next Steps
+| Application Feature | Approximate Response Time |
+|---|---:|
+| Job & Internship Hunt | 3–4 seconds |
+| Career Assistant | 30 seconds |
+| CV Analyzer | 30–40 seconds |
 
-- Conduct usability testing with at least five external target users.
-- Calculate task success rates and confidence intervals.
-- Collect SUS responses and qualitative feedback.
-- Prioritize and fix usability issues.
-- Measure application latency, usage, and API costs.
-- Improve the application based on testing results.
+- Participants tested: 5
+- Successful task completions: 15/15
+- Application errors observed: 0
+- Cancelled actions observed: 0
 
-## 6. Check Your Understanding — Week 12
+**Data limitation:** These observations were recorded manually during testing and are not automatically collected application logs. Application-wide usage counts, median and 95th-percentile latency, and formal thumbs-up/thumbs-down statistics are not available.
+
+## 5. Prioritized Issues
+
+| Issue | Severity (0–4) | Users affected | Priority |
+|---|---:|---:|---:|
+| Slow response time in Career Assistant and CV Analyzer (~30–40s) | 2 | 2 | 4 |
+| Loading-state clarity during long responses | Not assessed | Not recorded | Not assessed |
+| Facilitator guidance needed for confirmation flow | Not assessed | Not recorded | Not assessed |
+
+**Fixes made before presentation:** clearer loading/progress messages; simplified Save → Confirm/Cancel flow; explicit fallback error when MCP agent is unavailable.
+
+**Deliberately not fixed yet:** raw LLM response speed (requires backend/provider changes beyond MVP scope).
+
+## 6. Next Steps
+
+- Investigate and reduce response time in the CV Analyzer and Career Assistant.
+- Improve loading indicators and progress messages during long operations.
+- Conduct further testing with a larger and more varied user group.
+- Collect `feedback_log.csv` metrics from the deployed app (question count, thumbs-up %, p95 latency).
+- Measure API costs for the deployed application.
+
+## 7. Check Your Understanding — Week 12
 
 ### Mahum Junaid Nizami
 
@@ -799,7 +825,6 @@ The application usage log (`feedback_log.csv`) was not available during this ana
 6. Why does the interface receive a pending_action instead of the agent calling input()?
 
    The application interface provides a clear confirmation step where the user can approve or cancel an action. This makes the process safer and more suitable for a web application than using terminal-based input().
-
 
 
 Project: SkillPath AI
