@@ -695,9 +695,9 @@ with tab1:
                     sync_cohort_record(raw_res)
                 st.success("Readiness evaluation updated!")
                 st.rerun()
-            except Exception:
+            except Exception as e:
                 st.session_state.cv_result = None
-                st.error("Unable to analyze this CV. Please check the file and try again.")
+                st.error(f"CV analysis failed: {type(e).__name__} — {e}")
 
     res = st.session_state.get("cv_result")
     if res:
