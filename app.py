@@ -1140,9 +1140,17 @@ with tab4:
         st.dataframe(display_rows, use_container_width=True)
 
         csv_buf = io.StringIO()
-        writer = csv.DictWriter(csv_buf, fieldnames=["candidate", "role", "readiness", "top_gap"])
+        fieldnames = ["candidate", "role", "readiness", "top_gap", "skills"]
+        writer = csv.DictWriter(csv_buf, fieldnames=fieldnames)
         writer.writeheader()
-        writer.writerows(recs)
+        for r in recs:
+            writer.writerow({
+                "candidate": r.get("candidate", ""),
+                "role": r.get("role", ""),
+                "readiness": r.get("readiness", 0),
+                "top_gap": r.get("top_gap", ""),
+                "skills": "; ".join(r.get("skills", []) or []),
+            })
 
         st.download_button(
             label="📄 Export Cohort CSV",
