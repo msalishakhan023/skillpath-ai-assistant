@@ -5,25 +5,6 @@ import io
 import csv
 import re
 from datetime import datetime
-if not st.session_state.logged_in:
-    st.title("Login to SkillPath AI")
-    st.caption("Structured Career Workspace — Students & University Career Offices")
-    with st.form("login_form"):
-        username = st.text_input("Username", placeholder="e.g. Mahum Junaid")
-        email = st.text_input("Email")
-        password = st.text_input("Password", type="password")
-        role = st.selectbox("Account type", ["Student", "University / Career Office"])
-        submitted = st.form_submit_button("Sign in")
-        if submitted:
-            if not username.strip():
-                st.warning("Please enter a username.")
-            else:
-                st.session_state.logged_in = True
-                st.session_state.role = "Student" if role == "Student" else "University"
-                st.session_state.username = username.strip()
-                st.session_state.user_name = username.strip()
-                st.rerun()
-    st.stop()
 
 # ==================================================
 # 1. PAGE CONFIG
@@ -218,6 +199,26 @@ if not st.session_state.logged_in:
 # ==================================================
 # 6. HELPERS
 # ==================================================
+if not st.session_state.logged_in:
+    st.title("Login to SkillPath AI")
+    st.caption("Structured Career Workspace — Students & University Career Offices")
+    with st.form("login_form"):
+        username = st.text_input("Username", placeholder="e.g. Mahum Junaid")
+        email = st.text_input("Email")
+        password = st.text_input("Password", type="password")
+        role = st.selectbox("Account type", ["Student", "University / Career Office"])
+        submitted = st.form_submit_button("Sign in")
+        if submitted:
+            if not username.strip():
+                st.warning("Please enter a username.")
+            else:
+                st.session_state.logged_in = True
+                st.session_state.role = "Student" if role == "Student" else "University"
+                st.session_state.username = username.strip()
+                st.session_state.user_name = username.strip()
+                st.rerun()
+    st.stop()
+
 def upsert_pipeline_job(title: str, url: str, match_str: str, status: str):
     for j in st.session_state.pipeline_jobs:
         if j.get("title") == title:
