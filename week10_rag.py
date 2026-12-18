@@ -97,6 +97,7 @@ def chat(messages, temperature=0.0, max_tokens=1024, retries=4, **kw):
                 messages=messages,
                 temperature=temperature,
                 max_tokens=max_tokens,
+                 reasoning_effort="none",
                 **kw
             )
 
