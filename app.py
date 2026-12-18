@@ -538,7 +538,6 @@ with tab1:
         have_skills = sim_data["have_list"]
         rem_missing = sim_data["missing_after"]
 
-        # FIXED: container instead of raw div
         with st.container(border=True):
             c1, c2, c3 = st.columns([2, 1, 1])
             with c1:
@@ -686,4 +685,19 @@ with tab3:
 
     with f_col:
         st.subheader("Filters")
-        opp_types = st.multiselect("Type", ["Internship", "Full-time Job", "Part-time Job", "Hackathon"], default=["Internship
+        opp_types = st.multiselect(
+            "Type",
+            ["Internship", "Full-time Job", "Part-time Job", "Hackathon"],
+            default=["Internship", "Full-time Job"],
+        )
+        modes = st.multiselect(
+            "Work Mode",
+            ["Remote", "On-site", "Hybrid"],
+            default=["Remote", "On-site", "Hybrid"],
+        )
+        loc = st.text_input("Location", placeholder="e.g. Islamabad, Pakistan")
+        min_match = st.slider("Minimum Match %", 0, 100, 0, step=5)
+        skill_focus = st.text_input("Focus Skill (optional)", placeholder="e.g. Python")
+        min_sal, max_sal = st.slider("Salary / Stipend (PKR)", 0, 300000, (0, 100000), step=5000)
+
+    with r_col
