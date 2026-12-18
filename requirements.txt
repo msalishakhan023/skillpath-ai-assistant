@@ -7,3 +7,4 @@ pandas
 pypdf
 python-docx
 tavily-python
+streamlit==1.66.0
