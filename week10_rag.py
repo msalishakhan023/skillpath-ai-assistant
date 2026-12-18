@@ -30,7 +30,7 @@ PROVIDERS = {
 }
 
 PROVIDER = "groq"
-MODEL = "llama-3.3-70b-versatile"
+MODEL = "openai/gpt-oss-120b"
 
 LOG = []
 
