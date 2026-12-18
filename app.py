@@ -217,16 +217,29 @@ def sync_cohort_record(cv_res: dict):
     missing_list = list(cv_res.get("missing_skills", []) or [])
     top_gap_val = missing_list[0] if missing_list else "None"
     label = st.session_state.user_name
+
+    cleaned = []
     for rec in st.session_state.cohort_records:
-        if rec["candidate"] == label:
+        cand = rec.get("candidate", "")
+        if cand.startswith("Current CV (") and cand != label:
+            continue
+        if cand == label:
             rec["readiness"] = score_val
             rec["top_gap"] = top_gap_val
             rec["role"] = role_val
-            return
-    st.session_state.cohort_records.append({
-        "candidate": label, "role": role_val,
-        "readiness": score_val, "top_gap": top_gap_val,
-    })
+            cleaned.append(rec)
+        else:
+            cleaned.append(rec)
+
+    if not any(r["candidate"] == label for r in cleaned):
+        cleaned.append({
+            "candidate": label,
+            "role": role_val,
+            "readiness": score_val,
+            "top_gap": top_gap_val,
+        })
+
+    st.session_state.cohort_records = cleaned
 
 def clean_job_text(text: str, limit: int = 320) -> str:
     if not text:
@@ -247,44 +260,38 @@ def enrich_plan(plan, role_ctx, student_name="Ayesha"):
         enriched.append({
             "days": days, "skill": skill, "task": task,
             "project_title": f"{student_name}'s {short_skill} mini-project",
-            "deliverable": task or f"Build and document a focused {skill} deliverable aligned with {role_ctx}.",
+            "deliverable": best_deliverable(
+                skill,
+                task or f"Build and document a focused {skill} deliverable aligned with {role_ctx}.",
+             ),
             "proof": f"You can demonstrate {short_skill} in a real portfolio project.",
             "badge": f"Phase {idx+1}",
         })
     return enriched
 
-def render_gamified_roadmap(plan, role_ctx, student_name="Ayesha", key_prefix="main"):
-    st.markdown(f"### 🚀 Your 14-Day {role_ctx.title()} Roadmap")
-    st.caption("CV-linked plan with real deliverables you can show employers.")
-    enriched = enrich_plan(plan, role_ctx, student_name)
-    done_key = f"roadmap_done_{key_prefix}_{role_ctx}"
-    done_items = st.session_state.get(done_key, set())
-    total = max(1, len(enriched))
-    done_count = len(done_items)
-    pct = int((done_count / total) * 100)
+for idx, item in enumerate(enriched):
+    with st.container(border=True):
+        top_l, top_r = st.columns([4, 1])
+        with top_l:
+            st.markdown(f"#### 📅 {item['days']} — {item['skill']}")
+            st.markdown(f"**Project:** {item['project_title']}")
+            st.markdown(f"**Deliverable:** {item['deliverable']}")
+            st.markdown(f"**What you'll prove:** {item['proof']}")
+        with top_r:
+            st.markdown(f"<span class='fit-pill'>{item['badge']}</span>", unsafe_allow_html=True)
+            checked = st.checkbox(
+                "Done",
+                value=(idx in done_items),
+                key=f"{done_key}_{idx}",
+            )
+            if checked:
+                done_items.add(idx)
+            else:
+                done_items.discard(idx)
 
-    c1, c2 = st.columns([3, 1])
-    with c1:
-        st.progress(pct / 100)
-        st.caption(f"{done_count} of {total} phases complete • {pct}%")
-    with c2:
-        st.metric("XP", done_count * 25)
-
-    for idx, item in enumerate(enriched):
-        with st.container(border=True):
-            top_l, top_r = st.columns([4, 1])
-            with top_l:
-                st.markdown(f"#### 📅 {item['days']} — {item['skill']}")
-                st.markdown(f"**Project:** {item['project_title']}")
-                st.markdown(f"**Deliverable:** {item['deliverable']}")
-                st.markdown(f"**What you'll prove:** {item['proof']}")
-            with top_r:
-                st.markdown(f"<span class='fit-pill'>{item['badge']}</span>", unsafe_allow_html=True)
-                checked = st.checkbox("Done", value=(idx in done_items), key=f"{done_key}_{idx}")
-                if checked: done_items.add(idx)
-                else: done_items.discard(idx)
-
+if st.session_state.get(done_key) != done_items:
     st.session_state[done_key] = done_items
+    st.rerun()
     plan_md = "\n".join(
         f"**{it['days']} — {it['skill']}**\n- Project: {it['project_title']}\n- Deliverable: {it['deliverable']}\n- Proof: {it['proof']}\n"
         for it in enriched
@@ -856,6 +863,7 @@ with tab3:
 with tab4:
     st.header("Cohort & Batch Readiness Summary")
     st.write("Aggregate readiness view for career offices, bootcamps, or program advisors.")
+    st.caption("Demo cohort shown until you upload real student data (or switch to University view and upload CSV).")
 
     recs = st.session_state.get("cohort_records", [])
     if recs:
