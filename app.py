@@ -4,6 +4,56 @@ import os
 import io
 import csv
 from datetime import datetime
+import streamlit as st
+
+# --- 1. Initialize session state ---
+if "logged_in" not in st.session_state:
+    st.session_state.logged_in = False
+if "role" not in st.session_state:
+    st.session_state.role = "Student"  # "Student" or "University"
+if "user_name" not in st.session_state:
+    st.session_state.user_name = "Ayesha"
+if "cohort" not in st.session_state:
+    st.session_state.cohort = "Fall 2025"
+
+# --- 2. Top bar ---
+top_col1, top_col2, top_col3 = st.columns([4, 2, 2])
+with top_col1:
+    st.markdown("### 🎓 SkillPath AI")
+with top_col2:
+    if st.session_state.logged_in:
+        role_choice = st.selectbox(
+            "View as",
+            ["Student", "University / Career Office"],
+            index=0 if st.session_state.role == "Student" else 1,
+            key="role_selector"
+        )
+        st.session_state.role = "Student" if "Student" in role_choice else "University"
+with top_col3:
+    if st.session_state.logged_in:
+        st.markdown(f"👤 **{st.session_state.user_name}**")
+        if st.button("Log out"):
+            st.session_state.logged_in = False
+            st.rerun()
+    else:
+        if st.button("Login"):
+            st.session_state.logged_in = True
+            st.rerun()
+
+# --- 3. Login gate ---
+if not st.session_state.logged_in:
+    st.title("Login to SkillPath AI")
+    with st.form("login_form"):
+        email = st.text_input("Email")
+        password = st.text_input("Password", type="password")
+        role = st.selectbox("Account type", ["Student", "University / Career Office"])
+        submitted = st.form_submit_button("Sign in")
+        if submitted:
+            st.session_state.logged_in = True
+            st.session_state.role = "Student" if role == "Student" else "University"
+            st.session_state.user_name = email.split("@")[0].title() if email else "Ayesha"
+            st.rerun()
+    st.stop()  # stop rendering the app until logged in
 
 PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 
