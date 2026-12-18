@@ -109,7 +109,7 @@ Return ONLY raw JSON, no markdown fences, no explanation, in this format:
     response = chat(
         messages,
         temperature=0.0,
-        max_tokens=512
+        max_tokens=1024
     )
 
     skills = _extract_json(response).get("skills", [])
