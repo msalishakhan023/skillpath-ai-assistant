@@ -710,4 +710,225 @@ with tab3:
             placeholder="e.g. Embedded Systems Intern",
         )
 
-        if st.button("🔍 Find Matched Jobs", type="
+        if st.button("🔍 Find Matched Jobs", type="primary", use_container_width=True):
+            if not role_q.strip():
+                st.warning("Enter a target role first.")
+            else:
+                clean_r = role_q.strip()
+                parts = [clean_r]
+                if opp_types:
+                    parts.append(" ".join(opp_types))
+                if modes:
+                    parts.append(" ".join(modes))
+                if loc.strip():
+                    parts.append(loc.strip())
+                if skill_focus.strip():
+                    parts.append(skill_focus.strip())
+
+                final_q = " ".join(parts)
+                try:
+                    with st.spinner("Searching opportunities..."):
+                        st.session_state.job_search_results = product.search_web(final_q)
+                    st.session_state.job_search_role = clean_r
+                except Exception as e:
+                    st.error("Search failed. Please try again.")
+                    st.caption(str(e))
+
+        raw_jobs = st.session_state.get("job_search_results", [])
+        if raw_jobs:
+            scored = [
+                score_opportunity(item=j, cv_result=cv_cur, skill_filter_text=skill_focus)
+                for j in raw_jobs
+            ]
+            shown_jobs = filter_opportunities(
+                scored_items=scored,
+                min_match=min_match,
+                min_salary=min_sal,
+                max_salary=max_sal,
+                cv_loaded=bool(cv_cur),
+            )
+
+            role_lbl = st.session_state.get("job_search_role") or "Target Role"
+            src_lbl = "Based on your CV" if cv_cur else "Role search"
+            st.markdown(f"**Showing jobs for:** {role_lbl} — *{src_lbl}*")
+
+            if not shown_jobs:
+                st.info("No jobs matched your current filters. Try lowering the Minimum Match % or clearing filters.")
+            else:
+                for idx, job in enumerate(shown_jobs):
+                    j_title = job.get("title", "Untitled Opportunity")
+                    j_url = job.get("url", "")
+                    j_match = job.get("match_score", 0.0)
+                    j_matched = job.get("matched_skills", [])
+                    j_missing = job.get("missing_skills_for_job", [])
+
+                    with st.container(border=True):
+                        top_l, top_r = st.columns([4, 1])
+                        with top_l:
+                            st.subheader(j_title)
+                            if j_url.startswith(("https://", "http://")):
+                                st.markdown(f"[View Original Listing]({j_url})")
+                        with top_r:
+                            st.markdown(
+                                f'<div class="fit-pill">{j_match:.0f}% Match</div>',
+                                unsafe_allow_html=True,
+                            )
+
+                        st.write(clean_job_text(job.get("content", "")))
+
+                        if j_matched:
+                            st.write(
+                                f"**Why this job:** Matches your {len(j_matched)} skills: "
+                                f"{', '.join(j_matched[:4])}"
+                            )
+                        else:
+                            st.write("**Why this job:** Matches your target role query.")
+
+                        if j_missing:
+                            st.write(f"**Missing for this job:** {', '.join(j_missing)}")
+
+                        b1, b2, b3 = st.columns([1, 1, 2])
+                        with b1:
+                            if st.button("Save Job", key=f"save_j_{idx}", use_container_width=True):
+                                st.session_state.pending_action = {
+                                    "action_type": "save_opportunity",
+                                    "summary": f"Save '{j_title}' to your pipeline.",
+                                    "args": {
+                                        "title": j_title,
+                                        "url": j_url,
+                                        "match": f"{j_match:.0f}%",
+                                        "status": "Saved",
+                                    },
+                                }
+                                st.rerun()
+
+                        with b2:
+                            if st.button("Applied", key=f"app_j_{idx}", use_container_width=True):
+                                upsert_pipeline_job(j_title, j_url, f"{j_match:.0f}%", "Applied")
+                                st.toast(f"Updated '{j_title}' → Applied")
+                                st.rerun()
+
+                        with b3:
+                            if st.button(
+                                "View Roadmap to Get This Job",
+                                key=f"rm_j_{idx}",
+                                use_container_width=True,
+                            ):
+                                gaps = j_missing or (
+                                    cv_cur.get("missing_skills", [])[:4] if cv_cur else []
+                                )
+                                st.session_state.focused_job_roadmap = {
+                                    "title": j_title,
+                                    "role": role_lbl,
+                                    "steps": build_14_day_plan(gaps, target_role=role_lbl),
+                                }
+                                st.rerun()
+        else:
+            st.info("Search a target role above to see scored job cards.")
+
+        if st.session_state.focused_job_roadmap:
+            frm = st.session_state.focused_job_roadmap
+            st.divider()
+            st.subheader(f"🗺️ Roadmap for: {frm['title']}")
+            render_gamified_roadmap(
+                frm.get("steps", []),
+                role_ctx=frm.get("role", "Target Role"),
+                student_name=st.session_state.user_name,
+                key_prefix="job_roadmap",
+            )
+
+        if st.session_state.pipeline_jobs:
+            st.divider()
+            st.subheader("📌 Application Pipeline")
+            for p_idx, pj in enumerate(st.session_state.pipeline_jobs):
+                pc1, pc2, pc3 = st.columns([3, 1, 1])
+                with pc1:
+                    st.write(f"**{pj.get('title')}** ({pj.get('match', 'N/A')})")
+                with pc2:
+                    st.write(f"Status: **{pj.get('status', 'Saved')}**")
+                with pc3:
+                    if st.button("Mark Prep Done", key=f"prep_done_{p_idx}"):
+                        pj["status"] = "Prep Done"
+                        st.rerun()
+
+
+# ---------------- TAB 4 ----------------
+with tab4:
+    st.header("Cohort & Batch Readiness Summary")
+    st.write("Aggregate readiness view for career offices, bootcamps, or program advisors.")
+
+    recs = st.session_state.get("cohort_records", [])
+    if recs:
+        avg_r = sum(float(r.get("readiness", 0.0)) for r in recs) / len(recs)
+        m1, m2 = st.columns(2)
+        m1.metric("Profiles in Summary", len(recs))
+        m2.metric("Average Readiness", f"{avg_r:.0f}%")
+
+        display_rows = []
+        for r in recs:
+            ready = float(r.get("readiness", 0.0)) >= 70
+            display_rows.append({
+                "Candidate": r.get("candidate", ""),
+                "Role": r.get("role", ""),
+                "Readiness": f"{float(r.get('readiness', 0)):.0f}%",
+                "Top Gap": r.get("top_gap", ""),
+                "Status": "✅ Job-Ready" if ready else "⚠️ Needs Training",
+            })
+        st.dataframe(display_rows, use_container_width=True)
+
+        csv_buf = io.StringIO()
+        writer = csv.DictWriter(csv_buf, fieldnames=["candidate", "role", "readiness", "top_gap"])
+        writer.writeheader()
+        writer.writerows(recs)
+
+        st.download_button(
+            label="📄 Export Cohort CSV",
+            data=csv_buf.getvalue(),
+            file_name="skillpath_cohort_summary.csv",
+            mime="text/csv",
+            use_container_width=True,
+        )
+    else:
+        st.info("No cohort records yet.")
+
+
+# --------------------------------------------------
+# MCP HUMAN CONFIRMATION GATE
+# --------------------------------------------------
+if st.session_state.pending_action:
+    st.divider()
+    st.subheader("🔐 Confirm Action")
+    act = st.session_state.pending_action
+    st.warning("This action requires your confirmation before saving.")
+    st.write(act.get("summary", ""))
+    for k, v in act.get("args", {}).items():
+        st.write(f"**{k.capitalize()}:** {v}")
+
+    yc, nc = st.columns(2)
+    with yc:
+        if st.button("✅ Confirm", type="primary", use_container_width=True):
+            try:
+                with st.spinner("Saving..."):
+                    product.execute_action(act)
+                if act.get("action_type") == "save_opportunity":
+                    a = act.get("args", {})
+                    upsert_pipeline_job(
+                        title=a.get("title", "Untitled"),
+                        url=a.get("url", ""),
+                        match_str=a.get("match", "N/A"),
+                        status=a.get("status", "Saved"),
+                    )
+                st.session_state.pending_action = None
+                st.session_state.action_notice = "Saved to pipeline."
+                st.rerun()
+            except Exception:
+                st.error("Could not save. Please try again.")
+    with nc:
+        if st.button("❌ Cancel", use_container_width=True):
+            st.session_state.pending_action = None
+            st.session_state.action_notice = "Cancelled."
+            st.rerun()
+
+if st.session_state.action_notice:
+    st.success(st.session_state.action_notice)
+    st.session_state.action_notice = None
