@@ -250,50 +250,56 @@ def clean_job_text(text: str, limit: int = 320) -> str:
         cleaned = cleaned[:limit].rsplit(" ", 1)[0] + "…"
     return cleaned
 
-def enrich_plan(plan, role_ctx, student_name="Ayesha"):
-    enriched = []
-    for idx, item in enumerate(plan):
-        skill = item.get("skill", "Skill")
-        days = item.get("days", f"Phase {idx+1}")
-        task = item.get("task", "")
-        short_skill = skill.split("(")[0].strip()
-        enriched.append({
-            "days": days, "skill": skill, "task": task,
-            "project_title": f"{student_name}'s {short_skill} mini-project",
-            "deliverable": best_deliverable(
-                skill,
-                task or f"Build and document a focused {skill} deliverable aligned with {role_ctx}.",
-             ),
-            "proof": f"You can demonstrate {short_skill} in a real portfolio project.",
-            "badge": f"Phase {idx+1}",
-        })
-    return enriched
+def render_gamified_roadmap(plan, role_ctx, student_name="Ayesha", key_prefix="main"):
+    st.markdown(f"### 🚀 Your 14-Day {role_ctx.title()} Roadmap")
+    st.caption("CV-linked plan with real deliverables you can show employers.")
+    enriched = enrich_plan(plan, role_ctx, student_name)
 
-for idx, item in enumerate(enriched):
-    with st.container(border=True):
-        top_l, top_r = st.columns([4, 1])
-        with top_l:
-            st.markdown(f"#### 📅 {item['days']} — {item['skill']}")
-            st.markdown(f"**Project:** {item['project_title']}")
-            st.markdown(f"**Deliverable:** {item['deliverable']}")
-            st.markdown(f"**What you'll prove:** {item['proof']}")
-        with top_r:
-            st.markdown(f"<span class='fit-pill'>{item['badge']}</span>", unsafe_allow_html=True)
-            checked = st.checkbox(
-                "Done",
-                value=(idx in done_items),
-                key=f"{done_key}_{idx}",
-            )
-            if checked:
-                done_items.add(idx)
-            else:
-                done_items.discard(idx)
+    done_key = f"roadmap_done_{key_prefix}_{role_ctx}"
+    done_items = st.session_state.get(done_key, set())
+    total = max(1, len(enriched))
+    done_count = len(done_items)
+    pct = int((done_count / total) * 100)
 
-if st.session_state.get(done_key) != done_items:
-    st.session_state[done_key] = done_items
-    st.rerun()
+    c1, c2 = st.columns([3, 1])
+    with c1:
+        st.progress(pct / 100)
+        st.caption(f"{done_count} of {total} phases complete • {pct}%")
+    with c2:
+        st.metric("XP", done_count * 25)
+
+    for idx, item in enumerate(enriched):
+        with st.container(border=True):
+            top_l, top_r = st.columns([4, 1])
+            with top_l:
+                st.markdown(f"#### 📅 {item['days']} — {item['skill']}")
+                st.markdown(f"**Project:** {item['project_title']}")
+                st.markdown(f"**Deliverable:** {item['deliverable']}")
+                st.markdown(f"**What you'll prove:** {item['proof']}")
+            with top_r:
+                st.markdown(
+                    f"<span class='fit-pill'>{item['badge']}</span>",
+                    unsafe_allow_html=True,
+                )
+                checked = st.checkbox(
+                    "Done",
+                    value=(idx in done_items),
+                    key=f"{done_key}_{idx}",
+                )
+                if checked:
+                    done_items.add(idx)
+                else:
+                    done_items.discard(idx)
+
+    if st.session_state.get(done_key) != done_items:
+        st.session_state[done_key] = done_items
+        st.rerun()
+
     plan_md = "\n".join(
-        f"**{it['days']} — {it['skill']}**\n- Project: {it['project_title']}\n- Deliverable: {it['deliverable']}\n- Proof: {it['proof']}\n"
+        f"**{it['days']} — {it['skill']}**\n"
+        f"- Project: {it['project_title']}\n"
+        f"- Deliverable: {it['deliverable']}\n"
+        f"- Proof: {it['proof']}\n"
         for it in enriched
     )
     st.download_button(
@@ -303,7 +309,6 @@ if st.session_state.get(done_key) != done_items:
         mime="text/markdown",
         use_container_width=True,
     )
-
 # ==================================================
 # 7. UNIVERSITY DASHBOARD
 # ==================================================
