@@ -251,8 +251,8 @@ def sync_cohort_record(cv_res: dict):
     score_val = float(cv_res.get("match_percentage", 0.0))
     missing_list = list(cv_res.get("missing_skills", []) or [])
     top_gap_val = missing_list[0] if missing_list else "None"
-    label = st.session_state.user_name
     skills_list = list(cv_res.get("extracted_skills", []) or [])
+    label = st.session_state.user_name
 
     cleaned = []
     for rec in st.session_state.cohort_records:
@@ -402,7 +402,7 @@ if st.session_state.role == "University":
     """, unsafe_allow_html=True)
 
     with st.expander("📤 Upload Cohort CSV (optional)", expanded=False):
-        st.caption("CSV columns: candidate, role, readiness, top_gap")
+        st.caption("CSV columns: candidate, role, readiness, top_gap, skills (optional, semicolon-separated)")
         up = st.file_uploader("Upload cohort CSV", type=["csv"], key="cohort_csv")
         if up is not None:
             try:
@@ -410,11 +410,14 @@ if st.session_state.role == "University":
                 reader = csv.DictReader(io.StringIO(df_text))
                 loaded = []
                 for row in reader:
+                    raw_skills = row.get("skills", "")
+                    skills_list = [s.strip() for s in re.split(r"[;|]", raw_skills) if s.strip()] if raw_skills else []
                     loaded.append({
                         "candidate": row.get("candidate", "Unknown"),
                         "role": row.get("role", "Unknown"),
                         "readiness": float(row.get("readiness", 0) or 0),
                         "top_gap": row.get("top_gap", "None"),
+                        "skills": skills_list,
                     })
                 if loaded:
                     st.session_state.cohort_records = loaded
@@ -447,7 +450,7 @@ if st.session_state.role == "University":
     else:
         st.info("No cohort records yet.")
 
-        st.divider()
+    st.divider()
     st.subheader("🎓 Student Readiness Table")
     if recs:
         display_rows = []
@@ -476,14 +479,18 @@ if st.session_state.role == "University":
         reqs = [r.strip() for r in re.split(r"[,\n;]+", custom_post_reqs) if r.strip()]
         ranked = []
         for rec in recs:
-            student_skills = " ".join(rec.get("skills", []) or rec.get("top_gap", "")).lower()
-            hits = []
-            misses = []
+            skills_list = rec.get("skills") or []
+            corpus = " ".join(str(s) for s in skills_list).lower()
+            if not corpus:
+                corpus = str(rec.get("top_gap", "")).lower()
+
+            hits, misses = [], []
             for req in reqs:
-                if req.lower() in student_skills or is_skill_matched(req, student_skills):
+                if req.lower() in corpus or is_skill_matched(req, corpus):
                     hits.append(req)
                 else:
                     misses.append(req)
+
             score = round((len(hits) / max(1, len(reqs))) * 100, 1)
             ranked.append({
                 "Candidate": rec["candidate"],
@@ -492,12 +499,19 @@ if st.session_state.role == "University":
                 "Readiness": f"{float(rec['readiness']):.0f}%",
                 "Missing from Post": ", ".join(misses[:3]) or "None",
             })
-        ranked = sorted(ranked, key=lambda x: float(x["Post Match %"].replace("%", "")), reverse=True)
+        ranked = sorted(
+            ranked,
+            key=lambda x: float(x["Post Match %"].replace("%", "")),
+            reverse=True,
+        )
         st.dataframe(ranked, use_container_width=True)
 
     if recs:
         csv_buf = io.StringIO()
-        writer = csv.DictWriter(csv_buf, fieldnames=["candidate", "role", "readiness", "top_gap"])
+        writer = csv.DictWriter(
+            csv_buf,
+            fieldnames=["candidate", "role", "readiness", "top_gap"],
+        )
         writer.writeheader()
         writer.writerows([
             {k: r.get(k, "") for k in ["candidate", "role", "readiness", "top_gap"]}
