@@ -876,12 +876,6 @@ def answer(question: str, history=None) -> dict:
     """Main entry point with human confirmation protection."""
     return _answer_with_confirmation(question, history or [])
 
-def _extract_field(text, labels):
-    pattern = (
-        r"(?im)^\s*(?:"
-        + "|".join(labels)
-        + r")\s*:\s*(.+?)\s*$"
-    )
     match = re.search(pattern, text)
     return match.group(1).strip() if match else ""
 
