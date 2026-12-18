@@ -793,15 +793,26 @@ with tab2:
 
         st.divider()
         st.subheader("Targeted Role Prep (14-Day Plan / CV Rewrite / Interview Qs)")
+
         a1, a2, a3 = st.columns(3)
+
+        # --- 14-Day Plan ---
         with a1:
             if st.button("Generate 14-Day Plan", type="primary", use_container_width=True):
-                st.session_state.guided_result = {
-                    "kind": "plan",
-                    "role": role_ctx,
-                    "plan": build_14_day_plan(miss_ctx, target_role=role_ctx),
-                }
-                st.rerun()
+                try:
+                    raw_plan = build_14_day_plan(miss_ctx, target_role=role_ctx)
+                    st.session_state.guided_result = {
+                        "kind": "plan",
+                        "role": role_ctx,
+                        "plan": raw_plan,
+                    }
+                except Exception as e:
+                    st.session_state.guided_result = {
+                        "kind": "error",
+                        "content": f"Could not build 14-day plan: {e}",
+                    }
+
+        # --- CV Bullet Rewrite ---
         with a2:
             if st.button("Generate CV Bullet Rewrite", use_container_width=True):
                 q = (
@@ -809,26 +820,58 @@ with tab2:
                     f"{', '.join((cv_cur.get('matched_skills') or [])[:5]) or 'core skills'} "
                     f"and addressing gaps {', '.join(miss_ctx[:4]) or 'none'}."
                 )
-                with st.spinner("Generating tailored CV bullets..."):
-                    out = product.answer(q, [])
-                st.session_state.guided_result = {
-                    "kind": "text",
-                    "title": f"Tailored CV Bullets — {role_ctx}",
-                    "content": out.get("answer", ""),
-                }
-                st.rerun()
+                try:
+                    with st.spinner("Generating tailored CV bullets..."):
+                        out = product.answer(q, [])
+                    st.session_state.guided_result = {
+                        "kind": "text",
+                        "title": f"Tailored CV Bullets — {role_ctx}",
+                        "content": out.get("answer", "No response generated."),
+                    }
+                except Exception as e:
+                    st.session_state.guided_result = {
+                        "kind": "error",
+                        "content": f"CV rewrite failed: {e}",
+                    }
+
+        # --- Interview Questions ---
         with a3:
             if st.button("Generate Interview Questions", use_container_width=True):
                 q = (
                     f"List 6 role-focused interview questions for '{role_ctx}' covering "
                     f"{', '.join(miss_ctx[:4]) or 'core role topics'} with key points to cover. "
                     f"Return ONLY a valid Markdown table with columns: # | Interview Question | Topics Covered | Key Points. "
-                    f"Keep each question on ONE row. Do NOT output bullet lines outside the table. "
-                    f"Use semicolons instead of newlines inside cells."
+                    f"Keep each question on ONE row. Do not output bullet lines outside the table."
                 )
-                with st.spinner("Generating interview questions..."):
-                    out = product.answer(q, [])
-                raw_ans = out.get("answer", "")
-                cleaned = raw_ans.replace("<br>", "; ").replace("<br/>", "; ").replace("\r", "")
-                # Collapse bullet lines into the same row
-                cleaned = re
+                try:
+                    with st.spinner("Generating interview questions..."):
+                        out = product.answer(q, [])
+                    raw_ans = out.get("answer", "")
+                    cleaned = raw_ans.replace("<br>", "; ").replace("<br/>", "; ")
+                    st.session_state.guided_result = {
+                        "kind": "text",
+                        "title": f"Interview Prep — {role_ctx}",
+                        "content": cleaned,
+                    }
+                except Exception as e:
+                    st.session_state.guided_result = {
+                        "kind": "error",
+                        "content": f"Interview generation failed: {e}",
+                    }
+
+        # --- Render result (outside button block) ---
+        gres = st.session_state.get("guided_result")
+        if gres:
+            st.divider()
+            if gres.get("kind") == "plan":
+                render_gamified_roadmap(
+                    gres.get("plan", []),
+                    role_ctx=gres.get("role", role_ctx),
+                    student_name=st.session_state.user_name,
+                    key_prefix="tab2",
+                )
+            elif gres.get("kind") == "error":
+                st.error(gres.get("content", "Something went wrong."))
+            else:
+                st.subheader(gres.get("title", "Result"))
+                st.markdown(gres.get("content", ""))
