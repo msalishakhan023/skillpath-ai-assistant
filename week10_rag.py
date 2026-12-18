@@ -201,12 +201,33 @@ BY_ID = {c["id"]: c for c in chunks}
 
 
 # ==========================================
-# 6. MULTILINGUAL EMBEDDINGS
+# 6. MULTILINGUAL EMBEDDINGS (cached)
 # ==========================================
 
-embedder = SentenceTransformer(
-    "paraphrase-multilingual-MiniLM-L12-v2"
-)
+import streamlit as st
+
+
+@st.cache_resource(show_spinner="Loading embedding model...")
+def get_embedder():
+    return SentenceTransformer(
+        "paraphrase-multilingual-MiniLM-L12-v2"
+    )
+
+
+@st.cache_resource(show_spinner="Building document embeddings...")
+def get_embeddings(_embedder, chunk_texts):
+    return np.asarray(
+        _embedder.encode(
+            chunk_texts,
+            normalize_embeddings=True,
+            show_progress_bar=False,
+        ),
+        dtype=np.float32,
+    )
+
+
+embedder = get_embedder()
+E = get_embeddings(embedder, [c["text"] for c in chunks])
 
 
 def embed(texts):
@@ -215,12 +236,6 @@ def embed(texts):
         normalize_embeddings=True,
         show_progress_bar=False,
     )
-
-
-E = np.asarray(
-    embed([c["text"] for c in chunks]),
-    dtype=np.float32,
-)
 
 
 # ==========================================
