@@ -250,6 +250,46 @@ def clean_job_text(text: str, limit: int = 320) -> str:
         cleaned = cleaned[:limit].rsplit(" ", 1)[0] + "…"
     return cleaned
 
+DELIVERABLE_OVERRIDES = {
+    "c/c++": "Build a bare-metal C/C++ firmware that blinks an LED at 1 Hz and logs over UART.",
+    "assembly": "Write an AVR/ARM assembly routine to toggle a GPIO pin and report instruction cycle count.",
+    "firmware": "Implement a bare-metal UART/GPIO driver with error handling and unit tests.",
+    "microcontroller architecture": "Create a memory-map + peripheral block diagram for ARM Cortex-M / AVR and present trade-offs.",
+    "hardware-software": "Interface a sensor over I2C/SPI and document timing + debug traces.",
+    "fpga": "Write a VHDL/Verilog UART transmitter and simulate waveform in ModelSim/Vivado.",
+}
+
+
+def best_deliverable(skill: str, fallback: str) -> str:
+    s = (skill or "").lower()
+    for k, v in DELIVERABLE_OVERRIDES.items():
+        if k in s:
+            return v
+    return fallback
+
+
+def enrich_plan(plan, role_ctx, student_name="Ayesha"):
+    enriched = []
+    for idx, item in enumerate(plan or []):
+        skill = item.get("skill", "Skill")
+        days = item.get("days", f"Phase {idx + 1}")
+        task = item.get("task", "")
+        short_skill = skill.split("(")[0].strip()
+        enriched.append({
+            "days": days,
+            "skill": skill,
+            "task": task,
+            "project_title": f"{student_name}'s {short_skill} mini-project",
+            "deliverable": best_deliverable(
+                skill,
+                task or f"Build and document a focused {skill} deliverable aligned with {role_ctx}.",
+            ),
+            "proof": f"You can demonstrate {short_skill} in a real portfolio project.",
+            "badge": f"Phase {idx + 1}",
+        })
+    return enriched
+
+
 def render_gamified_roadmap(plan, role_ctx, student_name="Ayesha", key_prefix="main"):
     st.markdown(f"### 🚀 Your 14-Day {role_ctx.title()} Roadmap")
     st.caption("CV-linked plan with real deliverables you can show employers.")
