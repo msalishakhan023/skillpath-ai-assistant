@@ -4,83 +4,10 @@ import os
 import io
 import csv
 from datetime import datetime
-import streamlit as st
 
-# --- 1. Initialize session state ---
-if "logged_in" not in st.session_state:
-    st.session_state.logged_in = False
-if "role" not in st.session_state:
-    st.session_state.role = "Student"  # "Student" or "University"
-if "user_name" not in st.session_state:
-    st.session_state.user_name = "Ayesha"
-if "cohort" not in st.session_state:
-    st.session_state.cohort = "Fall 2025"
-
-# --- 2. Top bar ---
-top_col1, top_col2, top_col3 = st.columns([4, 2, 2])
-with top_col1:
-    st.markdown("### 🎓 SkillPath AI")
-with top_col2:
-    if st.session_state.logged_in:
-        role_choice = st.selectbox(
-            "View as",
-            ["Student", "University / Career Office"],
-            index=0 if st.session_state.role == "Student" else 1,
-            key="role_selector"
-        )
-        st.session_state.role = "Student" if "Student" in role_choice else "University"
-with top_col3:
-    if st.session_state.logged_in:
-        st.markdown(f"👤 **{st.session_state.user_name}**")
-        if st.button("Log out"):
-            st.session_state.logged_in = False
-            st.rerun()
-    else:
-        if st.button("Login"):
-            st.session_state.logged_in = True
-            st.rerun()
-
-# --- 3. Login gate ---
-if not st.session_state.logged_in:
-    st.title("Login to SkillPath AI")
-    with st.form("login_form"):
-        email = st.text_input("Email")
-        password = st.text_input("Password", type="password")
-        role = st.selectbox("Account type", ["Student", "University / Career Office"])
-        submitted = st.form_submit_button("Sign in")
-        if submitted:
-            st.session_state.logged_in = True
-            st.session_state.role = "Student" if role == "Student" else "University"
-            st.session_state.user_name = email.split("@")[0].title() if email else "Ayesha"
-            st.rerun()
-    st.stop()  # stop rendering the app until logged in
-
-PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
-
-if PROJECT_DIR not in sys.path:
-    sys.path.insert(0, PROJECT_DIR)
-
-import product
-from cv_analyzer import analyze_cv_for_role
-
-try:
-    from career_engine import (
-        score_opportunity,
-        filter_opportunities,
-        build_14_day_plan,
-        simulate_readiness_with_gains,
-        compare_target_roles,
-        build_portfolio_proof_specs,
-        build_readiness_report_markdown,
-        is_skill_matched,
-    )
-except ImportError:
-    st.error(
-        "Missing `career_engine.py` in the repository root. "
-        "Add `career_engine.py` to GitHub and reboot the app."
-    )
-    st.stop()
-
+# ==================================================
+# 1. PAGE CONFIG MUST BE THE FIRST STREAMLIT CALL
+# ==================================================
 st.set_page_config(
     page_title="SkillPath AI",
     page_icon="🎓",
@@ -88,12 +15,19 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
+# ==================================================
+# 2. GLOBAL CSS (FIXES CUT-OFF TOP TITLE)
+# ==================================================
 st.markdown("""
 <style>
     .block-container {
-        padding-top: 1.6rem;
+        padding-top: 4.2rem;
         padding-bottom: 3rem;
         max-width: 1180px;
+    }
+
+    header[data-testid="stHeader"] {
+        background: transparent;
     }
 
     .top-banner {
@@ -190,15 +124,58 @@ st.markdown("""
         font-size: 14px;
     }
 
+    .dash-card {
+        padding: 18px;
+        border-radius: 16px;
+        border: 1px solid rgba(99,102,241,0.22);
+        background: #ffffff;
+        text-align: center;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    }
+
+    .dash-card h4 {
+        margin: 6px 0 4px 0;
+        color: #312e81;
+    }
+
+    .dash-card p {
+        margin: 0;
+        font-size: 13px;
+        color: #6b7280;
+    }
+
+    .top-header-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 0 14px 0;
+        border-bottom: 1px solid rgba(128,128,128,0.16);
+        margin-bottom: 14px;
+    }
+
+    .brand-title {
+        font-size: 22px;
+        font-weight: 800;
+        color: #312e81;
+    }
+
     [data-testid="stMetric"] {
         border: 1px solid rgba(128,128,128,0.22);
         padding: 14px;
         border-radius: 12px;
+        background: #ffffff;
     }
 </style>
 """, unsafe_allow_html=True)
 
+# ==================================================
+# 3. SESSION STATE DEFAULTS
+# ==================================================
 defaults = {
+    "logged_in": False,
+    "role": "Student",
+    "user_name": "Ayesha",
+    "cohort": "Fall 2025",
     "cv_result": None,
     "score_history": [],
     "simulated_completed": [],
@@ -211,9 +188,10 @@ defaults = {
     "pending_action": None,
     "action_notice": None,
     "cohort_records": [
-        {"candidate": "Sample Student A", "role": "ML / AI Intern", "readiness": 68.0, "top_gap": "SQL"},
-        {"candidate": "Sample Student B", "role": "ML / AI Intern", "readiness": 52.0, "top_gap": "Git & GitHub"},
-        {"candidate": "Sample Student C", "role": "Embedded Intern", "readiness": 74.0, "top_gap": "PCB Design"},
+        {"candidate": "Ayesha Khan", "role": "AI Intern", "readiness": 62.0, "top_gap": "SQL"},
+        {"candidate": "Muhammad Rizwan", "role": "Software Engineer", "readiness": 74.0, "top_gap": "Docker"},
+        {"candidate": "Fatima Shahid", "role": "Data Scientist", "readiness": 91.0, "top_gap": "MLOps"},
+        {"candidate": "Ahmed Hassan", "role": "Data Analyst", "readiness": 68.0, "top_gap": "SQL"},
     ],
 }
 
@@ -221,7 +199,90 @@ for k, v in defaults.items():
     if k not in st.session_state:
         st.session_state[k] = v
 
+# ==================================================
+# 4. LOCAL MODULE IMPORTS
+# ==================================================
+PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
+if PROJECT_DIR not in sys.path:
+    sys.path.insert(0, PROJECT_DIR)
 
+import product
+from cv_analyzer import analyze_cv_for_role
+
+try:
+    from career_engine import (
+        score_opportunity,
+        filter_opportunities,
+        build_14_day_plan,
+        simulate_readiness_with_gains,
+        compare_target_roles,
+        build_portfolio_proof_specs,
+        build_readiness_report_markdown,
+        is_skill_matched,
+    )
+except ImportError:
+    st.error(
+        "Missing `career_engine.py` in the repository root. "
+        "Add `career_engine.py` to GitHub and reboot the app."
+    )
+    st.stop()
+
+# ==================================================
+# 5. TOP HEADER (NON-CLIPPED) + LOGIN / ROLE SWITCH
+# ==================================================
+st.markdown("""
+<div class="top-header-row">
+    <div class="brand-title">🎓 SkillPath AI</div>
+</div>
+""", unsafe_allow_html=True)
+
+# Controls row — placed BELOW the brand title so it never overlaps/clips
+ctrl_left, ctrl_mid, ctrl_right = st.columns([4, 2, 2])
+
+with ctrl_mid:
+    if st.session_state.logged_in:
+        role_choice = st.selectbox(
+            "View as",
+            ["Student", "University / Career Office"],
+            index=0 if st.session_state.role == "Student" else 1,
+            key="role_selector",
+            label_visibility="collapsed",
+        )
+        st.session_state.role = "Student" if "Student" in role_choice else "University"
+
+with ctrl_right:
+    if st.session_state.logged_in:
+        u1, u2 = st.columns([1, 1])
+        u1.markdown(f"👤 **{st.session_state.user_name}**")
+        if u2.button("Log out", use_container_width=True):
+            st.session_state.logged_in = False
+            st.rerun()
+    else:
+        if st.button("Login", use_container_width=True):
+            st.session_state.logged_in = True
+            st.rerun()
+
+# ==================================================
+# 6. LOGIN GATE
+# ==================================================
+if not st.session_state.logged_in:
+    st.title("Login to SkillPath AI")
+    st.caption("Structured Career Workspace — Students & University Career Offices")
+    with st.form("login_form"):
+        email = st.text_input("Email")
+        password = st.text_input("Password", type="password")
+        role = st.selectbox("Account type", ["Student", "University / Career Office"])
+        submitted = st.form_submit_button("Sign in")
+        if submitted:
+            st.session_state.logged_in = True
+            st.session_state.role = "Student" if role == "Student" else "University"
+            st.session_state.user_name = email.split("@")[0].title() if email else "Ayesha"
+            st.rerun()
+    st.stop()
+
+# ==================================================
+# 7. HELPER FUNCTIONS
+# ==================================================
 def upsert_pipeline_job(title: str, url: str, match_str: str, status: str):
     for j in st.session_state.pipeline_jobs:
         if j.get("title") == title:
@@ -262,6 +323,62 @@ def sync_cohort_record(cv_res: dict):
     })
 
 
+# ==================================================
+# 8. UNIVERSITY ROLE DASHBOARD (B2B VIEW)
+# ==================================================
+if st.session_state.role == "University":
+    st.markdown("""
+    <div class="top-banner" style="background: linear-gradient(125deg,#0f172a 0%,#1e3a8a 55%,#6d28d9 100%);">
+        <h1>🏫 University Career Office</h1>
+        <p>Placement & Skills Analytics • Cohort Readiness • Missing Skills Heatmap</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    recs = st.session_state.get("cohort_records", [])
+    avg_r = sum(float(r.get("readiness", 0.0)) for r in recs) / max(1, len(recs))
+    job_ready = sum(1 for r in recs if float(r.get("readiness", 0.0)) >= 70)
+
+    k1, k2, k3 = st.columns(3)
+    k1.metric("Students Onboarded", len(recs), "+24% vs last term")
+    k2.metric("Average Readiness", f"{avg_r:.0f}%", "+12% vs last term")
+    k3.metric("Job-Ready Students", f"{job_ready}")
+
+    st.divider()
+    st.subheader("🔥 Most Missing Skills (Cohort-wide)")
+    gap_counts = {}
+    for r in recs:
+        gap = r.get("top_gap", "None")
+        gap_counts[gap] = gap_counts.get(gap, 0) + 1
+
+    if gap_counts:
+        total = sum(gap_counts.values())
+        for gap, cnt in sorted(gap_counts.items(), key=lambda x: -x[1]):
+            pct = int((cnt / total) * 100)
+            st.write(f"**{gap}** — {pct}% of cohort")
+            st.progress(pct / 100)
+
+    st.divider()
+    st.subheader("🎓 Student Readiness Table")
+    if recs:
+        st.dataframe(recs, use_container_width=True)
+
+        csv_buf = io.StringIO()
+        writer = csv.DictWriter(csv_buf, fieldnames=["candidate", "role", "readiness", "top_gap"])
+        writer.writeheader()
+        writer.writerows(recs)
+        st.download_button(
+            label="📥 Download Placement Report (CSV)",
+            data=csv_buf.getvalue(),
+            file_name="skillpath_cohort_summary.csv",
+            mime="text/csv",
+            use_container_width=True,
+        )
+
+    st.stop()
+
+# ==================================================
+# 9. STUDENT VIEW: BANNER + FEATURE STRIP
+# ==================================================
 st.markdown("""
 <div class="top-banner">
     <h1>🎓 SkillPath AI</h1>
@@ -286,6 +403,9 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
+# ==================================================
+# 10. STUDENT SIDEBAR
+# ==================================================
 with st.sidebar:
     st.title("🎓 SkillPath AI")
     st.caption("Structured Career Workspace")
@@ -325,6 +445,45 @@ with st.sidebar:
             use_container_width=True,
         )
 
+# ==================================================
+# 11. STUDENT DASHBOARD HOME
+# ==================================================
+cv_home = st.session_state.get("cv_result")
+if cv_home:
+    st.markdown(f"## Welcome back, {st.session_state.user_name} 👋")
+    st.caption("Let's continue building your career.")
+
+    score_now = float(cv_home.get("match_percentage", 0.0))
+    miss_now = cv_home.get("missing_skills", []) or []
+
+    hc1, hc2, hc3 = st.columns([2, 1, 1])
+    with hc1:
+        with st.container(border=True):
+            st.markdown(f"### Your Job Readiness: **{score_now:.0f}%**")
+            st.progress(min(score_now / 100.0, 1.0))
+            st.caption(f"🎯 {len(miss_now)} skills missing for {cv_home.get('target_role', 'target role')}")
+    with hc2:
+        st.markdown("""
+        <div class="dash-card">
+            <div style="font-size:26px;">📄</div>
+            <h4>CV Analyzer</h4>
+            <p>Check & improve</p>
+        </div>
+        """, unsafe_allow_html=True)
+    with hc3:
+        st.markdown("""
+        <div class="dash-card">
+            <div style="font-size:26px;">🧭</div>
+            <h4>Learning Plan</h4>
+            <p>Personalized path</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.divider()
+
+# ==================================================
+# 12. TABS
+# ==================================================
 tab1, tab2, tab3, tab4 = st.tabs([
     "📊 Readiness & Role Fit",
     "🛠️ Portfolio Proof Builder",
@@ -380,6 +539,7 @@ with tab1:
                     })
                     sync_cohort_record(raw_res)
                 st.success("Readiness evaluation updated!")
+                st.rerun()
             except Exception:
                 st.session_state.cv_result = None
                 st.error("Unable to analyze this CV. Please check the file and try again.")
@@ -497,7 +657,7 @@ with tab2:
             p_id = spec["id"]
             is_ready = p_id in st.session_state.ready_proofs
 
-            with st.container(border=True):
+            with st.expander(f"🛠️ Skill Gap: {spec['skill']}", expanded=False):
                 top_a, top_b = st.columns([3, 1])
                 with top_a:
                     st.subheader(f"Skill Gap: {spec['skill']}")
@@ -542,14 +702,17 @@ with tab2:
             if st.button("Generate Interview Questions", use_container_width=True):
                 q = (
                     f"List 6 role-focused interview questions for '{role_ctx}' covering "
-                    f"{', '.join(miss_ctx[:4]) or 'core role topics'} with key points to cover."
+                    f"{', '.join(miss_ctx[:4]) or 'core role topics'} with key points to cover. "
+                    f"Return a markdown table with columns: #, Interview Question, Topics Covered, Key Points. "
+                    f"Do NOT use HTML <br> tags."
                 )
                 with st.spinner("Generating interview questions..."):
                     out = product.answer(q, [])
+                cleaned = out.get("answer", "").replace("<br>", "\n").replace("<br/>", "\n")
                 st.session_state.guided_result = {
                     "kind": "text",
                     "title": f"Interview Prep — {role_ctx}",
-                    "content": out.get("answer", ""),
+                    "content": cleaned,
                 }
                 st.rerun()
 
