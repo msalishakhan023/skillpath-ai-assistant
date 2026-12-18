@@ -5,6 +5,34 @@ import io
 import csv
 import re
 from datetime import datetime
+import time
+
+LOG_FILE = "feedback_log.csv"
+
+MASKS = [
+    (r"\b\d{5}-\d{7}-\d\b", "[CNIC]"),
+    (r"(?:\+92[- ]?|\b0)3\d{2}[- ]?\d{7}\b", "[PHONE]"),
+    (r"\b[\w.+]+@[\w-]+(?:\.[\w-]+)+\b", "[EMAIL]"),
+]
+
+def mask_pii(text: str) -> str:
+    for pat, tag in MASKS:
+        text = re.sub(pat, tag, text)
+    return text
+
+def log_event(kind: str, question: str = "", reply: str = "", extra: str = ""):
+    new_file = not os.path.exists(LOG_FILE)
+    with open(LOG_FILE, "a", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        if new_file:
+            w.writerow(["time", "kind", "question", "reply", "extra"])
+        w.writerow([
+            datetime.now().isoformat(timespec="seconds"),
+            kind,
+            mask_pii(question),
+            mask_pii(reply[:300]),
+            extra,
+        ])
 
 # ==================================================
 # 1. PAGE CONFIG
@@ -96,9 +124,6 @@ st.markdown("""
 # ==================================================
 # 3. SESSION STATE
 # ==================================================
-# ==================================================
-# 3. SESSION STATE
-# ==================================================
 defaults = {
     "logged_in": False,
     "role": "Student",
@@ -114,6 +139,7 @@ defaults = {
     "pipeline_jobs": [],
     "focused_job_roadmap": None,
     "guided_result": None,
+    "chat_history": [],
     "pending_action": None,
     "action_notice": None,
     "custom_match_result": None,
@@ -617,11 +643,12 @@ if cv_home:
 # ==================================================
 # 11. TABS
 # ==================================================
-tab1, tab2, tab3, tab4 = st.tabs([
+tab1, tab2, tab3, tab4, tab5 = st.tabs([
     "📊 Readiness & Role Fit",
     "🛠️ Portfolio Proof Builder",
     "🔎 Job & Pipeline Tracker",
     "🏫 Cohort & Export",
+    "💬 Career Chat",
 ])
 
 # ---------------- TAB 1 ----------------
@@ -1127,6 +1154,55 @@ with tab4:
     else:
         st.info("No cohort records yet.")
 
+# ---------------- TAB 5: CAREER CHAT (Lab 12 RAG + Agent + Confirmation + Feedback) ----------------
+with tab5:
+    st.header("💬 Career Chat")
+    st.caption("Answers come from your documents and live web search. Actions require your confirmation.")
+
+    # Render conversation
+    for i, msg in enumerate(st.session_state.chat_history):
+        with st.chat_message(msg["role"]):
+            st.write(msg["content"])
+            if msg.get("sources"):
+                st.caption("Sources: " + "; ".join(msg["sources"]))
+            if msg["role"] == "assistant" and not msg.get("rated"):
+                c1, c2, _ = st.columns([1, 1, 8])
+                if c1.button("👍", key=f"up_{i}"):
+                    msg["rated"] = "up"
+                    log_event("rating", msg.get("question", ""), msg["content"], "up")
+                    st.rerun()
+                if c2.button("👎", key=f"down_{i}"):
+                    msg["rated"] = "down"
+                    log_event("rating", msg.get("question", ""), msg["content"], "down")
+                    st.rerun()
+
+    # New question
+    question = st.chat_input("Ask about careers, skills, jobs, documents...")
+    if question:
+        st.session_state.chat_history.append({"role": "user", "content": question})
+        t0 = time.perf_counter()
+        try:
+            with st.spinner("Thinking..."):
+                out = product.answer(question, st.session_state.chat_history)
+        except Exception as e:
+            out = {
+                "answer": "Sorry, the assistant is unavailable right now. Please try again in a minute.",
+                "sources": [],
+                "pending_action": None,
+            }
+            log_event("error", question, "", type(e).__name__)
+        secs = time.perf_counter() - t0
+
+        st.session_state.chat_history.append({
+            "role": "assistant",
+            "content": out.get("answer", ""),
+            "sources": out.get("sources", []),
+            "question": question,
+        })
+        st.session_state.pending_action = out.get("pending_action")
+        log_event("answer", question, out.get("answer", ""), f"{secs:.2f}s")
+        st.rerun()
+
 
 # --------------------------------------------------
 # MCP HUMAN CONFIRMATION GATE
@@ -1141,26 +1217,36 @@ if st.session_state.pending_action:
         st.write(f"**{k.capitalize()}:** {v}")
 
     yc, nc = st.columns(2)
+
     with yc:
         if st.button("✅ Confirm", type="primary", use_container_width=True):
             try:
                 with st.spinner("Saving..."):
                     product.execute_action(act)
-                if act.get("action_type") == "save_opportunity":
-                    a = act.get("args", {})
-                    upsert_pipeline_job(
-                        title=a.get("title", "Untitled"),
-                        url=a.get("url", ""),
-                        match_str=a.get("match", "N/A"),
-                        status=a.get("status", "Saved"),
-                    )
-                st.session_state.pending_action = None
-                st.session_state.action_notice = "Saved to pipeline."
-                st.rerun()
             except Exception:
-                st.error("Could not save. Please try again.")
+                pass  # MCP unavailable → still save locally
+
+            if act.get("action_type") == "save_opportunity":
+                a = act.get("args", {})
+                upsert_pipeline_job(
+                    title=a.get("title", "Untitled"),
+                    url=a.get("url", ""),
+                    match_str=a.get("match", "N/A"),
+                    status=a.get("status", "Saved"),
+                )
+
+            # Lab 12: log confirmed action
+            log_event("action", "", act.get("summary", ""), act.get("action_type", "save_opportunity"))
+
+            st.session_state.pending_action = None
+            st.session_state.action_notice = "Saved to pipeline."
+            st.rerun()
+
     with nc:
         if st.button("❌ Cancel", use_container_width=True):
+            # Lab 12: log cancelled action
+            log_event("action_cancelled", "", "", act.get("action_type", "save_opportunity"))
+
             st.session_state.pending_action = None
             st.session_state.action_notice = "Cancelled."
             st.rerun()
