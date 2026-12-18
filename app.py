@@ -96,6 +96,9 @@ st.markdown("""
 # ==================================================
 # 3. SESSION STATE
 # ==================================================
+# ==================================================
+# 3. SESSION STATE
+# ==================================================
 defaults = {
     "logged_in": False,
     "role": "Student",
@@ -115,13 +118,37 @@ defaults = {
     "action_notice": None,
     "custom_match_result": None,
     "cohort_records": [
-        {"candidate": "Ayesha Khan", "role": "AI Intern", "readiness": 62.0, "top_gap": "SQL", "skills": ["Python", "SQL"]},
-        {"candidate": "Muhammad Rizwan", "role": "Software Engineer", "readiness": 74.0, "top_gap": "Docker", "skills": ["Python", "Git"]},
-        {"candidate": "Fatima Shahid", "role": "Data Scientist", "readiness": 91.0, "top_gap": "MLOps", "skills": ["Python", "PyTorch", "SQL"]},
-        {"candidate": "Ahmed Hassan", "role": "Data Analyst", "readiness": 68.0, "top_gap": "SQL", "skills": ["Python", "Excel"]},
+        {
+            "candidate": "Ayesha Khan",
+            "role": "AI Intern",
+            "readiness": 62.0,
+            "top_gap": "SQL",
+            "skills": ["Python", "SQL"],
+        },
+        {
+            "candidate": "Muhammad Rizwan",
+            "role": "Software Engineer",
+            "readiness": 74.0,
+            "top_gap": "Docker",
+            "skills": ["Python", "Git"],
+        },
+        {
+            "candidate": "Fatima Shahid",
+            "role": "Data Scientist",
+            "readiness": 91.0,
+            "top_gap": "MLOps",
+            "skills": ["Python", "PyTorch", "SQL"],
+        },
+        {
+            "candidate": "Ahmed Hassan",
+            "role": "Data Analyst",
+            "readiness": 68.0,
+            "top_gap": "SQL",
+            "skills": ["Python", "Excel"],
+        },
     ],
 }
-}
+
 for k, v in defaults.items():
     if k not in st.session_state:
         st.session_state[k] = v
