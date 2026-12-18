@@ -700,4 +700,14 @@ with tab3:
         skill_focus = st.text_input("Focus Skill (optional)", placeholder="e.g. Python")
         min_sal, max_sal = st.slider("Salary / Stipend (PKR)", 0, 300000, (0, 100000), step=5000)
 
-    with r_col
+    with r_col:
+        cv_cur = st.session_state.get("cv_result")
+        default_q = cv_cur.get("target_role", "") if cv_cur else ""
+
+        role_q = st.text_input(
+            "Target Role to Search",
+            value=default_q,
+            placeholder="e.g. Embedded Systems Intern",
+        )
+
+        if st.button("🔍 Find Matched Jobs", type="
