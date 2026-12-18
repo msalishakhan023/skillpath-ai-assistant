@@ -7,7 +7,7 @@ import re
 from datetime import datetime
 
 # ==================================================
-# 1. PAGE CONFIG MUST BE THE FIRST STREAMLIT CALL
+# 1. PAGE CONFIG
 # ==================================================
 st.set_page_config(
     page_title="SkillPath AI",
@@ -26,10 +26,7 @@ st.markdown("""
         padding-bottom: 3rem;
         max-width: 1180px;
     }
-
-    header[data-testid="stHeader"] {
-        background: transparent;
-    }
+    header[data-testid="stHeader"] { background: transparent; }
 
     .top-banner {
         padding: 24px 28px;
@@ -38,18 +35,8 @@ st.markdown("""
         color: #ffffff;
         margin-bottom: 20px;
     }
-
-    .top-banner h1 {
-        color: #ffffff;
-        margin: 0 0 6px 0;
-        font-size: 32px;
-    }
-
-    .top-banner p {
-        color: #e0e7ff;
-        margin: 0;
-        font-size: 15px;
-    }
+    .top-banner h1 { color: #fff; margin: 0 0 6px 0; font-size: 32px; }
+    .top-banner p { color: #e0e7ff; margin: 0; font-size: 15px; }
 
     .diff-strip {
         display: grid;
@@ -57,120 +44,57 @@ st.markdown("""
         gap: 12px;
         margin-bottom: 20px;
     }
-
     .diff-box {
         padding: 14px 16px;
         border-radius: 14px;
         border: 1px solid rgba(99, 102, 241, 0.25);
         background: rgba(99, 102, 241, 0.05);
     }
+    .diff-title { font-weight: 700; font-size: 14px; color: #312e81; margin-bottom: 4px; }
+    .diff-desc { font-size: 13px; color: #4b5563; line-height: 1.35; }
 
-    .diff-title {
-        font-weight: 700;
-        font-size: 14px;
-        color: #312e81;
-        margin-bottom: 4px;
-    }
-
-    .diff-desc {
-        font-size: 13px;
-        color: #4b5563;
-        line-height: 1.35;
-    }
-
-    .score-panel {
-        padding: 22px;
-        border-radius: 16px;
-        border: 1px solid rgba(99, 102, 241, 0.28);
-        background: #ffffff;
-        margin-bottom: 16px;
-    }
-
-    .score-num {
-        font-size: 44px;
-        font-weight: 800;
-        color: #312e81;
-        line-height: 1.05;
-    }
+    .score-num { font-size: 44px; font-weight: 800; color: #312e81; line-height: 1.05; }
 
     .pill-have {
-        display: inline-block;
-        padding: 6px 12px;
-        margin: 4px 4px 4px 0;
-        border-radius: 999px;
-        background: rgba(16, 185, 129, 0.14);
-        color: #065f46;
-        font-size: 13px;
-        font-weight: 600;
+        display: inline-block; padding: 6px 12px; margin: 4px 4px 4px 0;
+        border-radius: 999px; background: rgba(16, 185, 129, 0.14);
+        color: #065f46; font-size: 13px; font-weight: 600;
     }
-
     .pill-miss {
-        display: inline-block;
-        padding: 6px 12px;
-        margin: 4px 4px 4px 0;
-        border-radius: 999px;
-        background: rgba(239, 68, 68, 0.13);
-        color: #991b1b;
-        font-size: 13px;
-        font-weight: 600;
+        display: inline-block; padding: 6px 12px; margin: 4px 4px 4px 0;
+        border-radius: 999px; background: rgba(239, 68, 68, 0.13);
+        color: #991b1b; font-size: 13px; font-weight: 600;
     }
-
     .fit-pill {
-        display: inline-block;
-        padding: 6px 14px;
-        border-radius: 999px;
-        background: rgba(16, 185, 129, 0.15);
-        color: #047857;
-        font-weight: 700;
-        font-size: 14px;
+        display: inline-block; padding: 6px 14px; border-radius: 999px;
+        background: rgba(16, 185, 129, 0.15); color: #047857;
+        font-weight: 700; font-size: 14px;
     }
-
     .dash-card {
-        padding: 18px;
-        border-radius: 16px;
-        border: 1px solid rgba(99,102,241,0.22);
-        background: #ffffff;
-        text-align: center;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+        padding: 18px; border-radius: 16px;
+        border: 1px solid rgba(99,102,241,0.22); background: #fff;
+        text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.03);
     }
-
-    .dash-card h4 {
-        margin: 6px 0 4px 0;
-        color: #312e81;
-    }
-
-    .dash-card p {
-        margin: 0;
-        font-size: 13px;
-        color: #6b7280;
-    }
+    .dash-card h4 { margin: 6px 0 4px 0; color: #312e81; }
+    .dash-card p { margin: 0; font-size: 13px; color: #6b7280; }
 
     .top-header-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
+        display: flex; align-items: center; justify-content: space-between;
         padding: 6px 0 14px 0;
         border-bottom: 1px solid rgba(128,128,128,0.16);
         margin-bottom: 14px;
     }
-
-    .brand-title {
-        font-size: 22px;
-        font-weight: 800;
-        color: #312e81;
-    }
+    .brand-title { font-size: 22px; font-weight: 800; color: #312e81; }
 
     [data-testid="stMetric"] {
         border: 1px solid rgba(128,128,128,0.22);
-        padding: 14px;
-        border-radius: 12px;
-        background: #ffffff;
+        padding: 14px; border-radius: 12px; background: #fff;
     }
 </style>
 """, unsafe_allow_html=True)
 
 # ==================================================
-# 3. SESSION STATE DEFAULTS
+# 3. SESSION STATE
 # ==================================================
 defaults = {
     "logged_in": False,
@@ -195,13 +119,12 @@ defaults = {
         {"candidate": "Ahmed Hassan", "role": "Data Analyst", "readiness": 68.0, "top_gap": "SQL"},
     ],
 }
-
 for k, v in defaults.items():
     if k not in st.session_state:
         st.session_state[k] = v
 
 # ==================================================
-# 4. LOCAL MODULE IMPORTS
+# 4. IMPORTS
 # ==================================================
 PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_DIR not in sys.path:
@@ -222,14 +145,11 @@ try:
         is_skill_matched,
     )
 except ImportError:
-    st.error(
-        "Missing `career_engine.py` in the repository root. "
-        "Add `career_engine.py` to GitHub and reboot the app."
-    )
+    st.error("Missing `career_engine.py` in the repository root.")
     st.stop()
 
 # ==================================================
-# 5. TOP HEADER + LOGIN / ROLE SWITCH
+# 5. HEADER + LOGIN
 # ==================================================
 st.markdown("""
 <div class="top-header-row">
@@ -238,7 +158,6 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 ctrl_left, ctrl_mid, ctrl_right = st.columns([4, 2, 2])
-
 with ctrl_mid:
     if st.session_state.logged_in:
         role_choice = st.selectbox(
@@ -262,9 +181,6 @@ with ctrl_right:
             st.session_state.logged_in = True
             st.rerun()
 
-# ==================================================
-# 6. LOGIN GATE
-# ==================================================
 if not st.session_state.logged_in:
     st.title("Login to SkillPath AI")
     st.caption("Structured Career Workspace — Students & University Career Offices")
@@ -281,26 +197,19 @@ if not st.session_state.logged_in:
     st.stop()
 
 # ==================================================
-# 7. HELPER FUNCTIONS
+# 6. HELPERS
 # ==================================================
 def upsert_pipeline_job(title: str, url: str, match_str: str, status: str):
     for j in st.session_state.pipeline_jobs:
         if j.get("title") == title:
             j["status"] = status
-            if match_str:
-                j["match"] = match_str
-            if url:
-                j["url"] = url
+            if match_str: j["match"] = match_str
+            if url: j["url"] = url
             return
-
     st.session_state.pipeline_jobs.append({
-        "title": title,
-        "url": url,
-        "match": match_str or "N/A",
-        "status": status,
-        "updated": datetime.now().strftime("%Y-%m-%d"),
+        "title": title, "url": url, "match": match_str or "N/A",
+        "status": status, "updated": datetime.now().strftime("%Y-%m-%d"),
     })
-
 
 def sync_cohort_record(cv_res: dict):
     role_val = cv_res.get("target_role", "Target Role")
@@ -308,21 +217,16 @@ def sync_cohort_record(cv_res: dict):
     missing_list = list(cv_res.get("missing_skills", []) or [])
     top_gap_val = missing_list[0] if missing_list else "None"
     label = st.session_state.user_name
-
     for rec in st.session_state.cohort_records:
         if rec["candidate"] == label:
             rec["readiness"] = score_val
             rec["top_gap"] = top_gap_val
             rec["role"] = role_val
             return
-
     st.session_state.cohort_records.append({
-        "candidate": label,
-        "role": role_val,
-        "readiness": score_val,
-        "top_gap": top_gap_val,
+        "candidate": label, "role": role_val,
+        "readiness": score_val, "top_gap": top_gap_val,
     })
-
 
 def clean_job_text(text: str, limit: int = 320) -> str:
     if not text:
@@ -333,36 +237,26 @@ def clean_job_text(text: str, limit: int = 320) -> str:
         cleaned = cleaned[:limit].rsplit(" ", 1)[0] + "…"
     return cleaned
 
-
 def enrich_plan(plan, role_ctx, student_name="Ayesha"):
-    """Add project_title, deliverable, proof to raw plan items."""
     enriched = []
     for idx, item in enumerate(plan):
         skill = item.get("skill", "Skill")
         days = item.get("days", f"Phase {idx+1}")
         task = item.get("task", "")
         short_skill = skill.split("(")[0].strip()
-        project_title = f"{student_name}'s {short_skill} mini-project"
-        deliverable = task or f"Build and document a focused {skill} deliverable aligned with {role_ctx}."
-        proof = f"You can demonstrate {short_skill} in a real portfolio project."
         enriched.append({
-            "days": days,
-            "skill": skill,
-            "task": task,
-            "project_title": project_title,
-            "deliverable": deliverable,
-            "proof": proof,
+            "days": days, "skill": skill, "task": task,
+            "project_title": f"{student_name}'s {short_skill} mini-project",
+            "deliverable": task or f"Build and document a focused {skill} deliverable aligned with {role_ctx}.",
+            "proof": f"You can demonstrate {short_skill} in a real portfolio project.",
             "badge": f"Phase {idx+1}",
         })
     return enriched
 
-
 def render_gamified_roadmap(plan, role_ctx, student_name="Ayesha", key_prefix="main"):
     st.markdown(f"### 🚀 Your 14-Day {role_ctx.title()} Roadmap")
     st.caption("CV-linked plan with real deliverables you can show employers.")
-
     enriched = enrich_plan(plan, role_ctx, student_name)
-
     done_key = f"roadmap_done_{key_prefix}_{role_ctx}"
     done_items = st.session_state.get(done_key, set())
     total = max(1, len(enriched))
@@ -386,18 +280,11 @@ def render_gamified_roadmap(plan, role_ctx, student_name="Ayesha", key_prefix="m
                 st.markdown(f"**What you'll prove:** {item['proof']}")
             with top_r:
                 st.markdown(f"<span class='fit-pill'>{item['badge']}</span>", unsafe_allow_html=True)
-                checked = st.checkbox(
-                    "Done",
-                    value=(idx in done_items),
-                    key=f"{done_key}_{idx}",
-                )
-                if checked:
-                    done_items.add(idx)
-                else:
-                    done_items.discard(idx)
+                checked = st.checkbox("Done", value=(idx in done_items), key=f"{done_key}_{idx}")
+                if checked: done_items.add(idx)
+                else: done_items.discard(idx)
 
     st.session_state[done_key] = done_items
-
     plan_md = "\n".join(
         f"**{it['days']} — {it['skill']}**\n- Project: {it['project_title']}\n- Deliverable: {it['deliverable']}\n- Proof: {it['proof']}\n"
         for it in enriched
@@ -410,9 +297,8 @@ def render_gamified_roadmap(plan, role_ctx, student_name="Ayesha", key_prefix="m
         use_container_width=True,
     )
 
-
 # ==================================================
-# 8. UNIVERSITY ROLE DASHBOARD
+# 7. UNIVERSITY DASHBOARD
 # ==================================================
 if st.session_state.role == "University":
     st.markdown("""
@@ -422,9 +308,8 @@ if st.session_state.role == "University":
     </div>
     """, unsafe_allow_html=True)
 
-    # Cohort CSV uploader
     with st.expander("📤 Upload Cohort CSV (optional)", expanded=False):
-        st.caption("Upload CSV with columns: candidate, role, readiness, top_gap")
+        st.caption("CSV columns: candidate, role, readiness, top_gap")
         up = st.file_uploader("Upload cohort CSV", type=["csv"], key="cohort_csv")
         if up is not None:
             try:
@@ -466,6 +351,8 @@ if st.session_state.role == "University":
             pct = int((cnt / total) * 100)
             st.write(f"**{gap}** — {pct}% of cohort")
             st.progress(pct / 100)
+    else:
+        st.info("No cohort records yet.")
 
     st.divider()
     st.subheader("🎓 Student Readiness Table")
@@ -493,10 +380,12 @@ if st.session_state.role == "University":
             mime="text/csv",
             use_container_width=True,
         )
+    else:
+        st.info("No students in cohort yet. Upload a CSV above.")
     st.stop()
 
 # ==================================================
-# 9. STUDENT VIEW: BANNER + FEATURE STRIP
+# 8. STUDENT BANNER + STRIP
 # ==================================================
 st.markdown("""
 <div class="top-banner">
@@ -523,13 +412,12 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ==================================================
-# 10. STUDENT SIDEBAR
+# 9. SIDEBAR
 # ==================================================
 with st.sidebar:
     st.title("🎓 SkillPath AI")
     st.caption("Structured Career Workspace")
     st.divider()
-
     cv_cur = st.session_state.get("cv_result")
     hist = st.session_state.get("score_history", [])
     pipe = st.session_state.get("pipeline_jobs", [])
@@ -550,28 +438,23 @@ with st.sidebar:
     if cv_cur:
         sim_preview = simulate_readiness_with_gains(cv_cur, st.session_state.get("simulated_completed", []))
         report_md = build_readiness_report_markdown(
-            cv_result=cv_cur,
-            sim_data=sim_preview,
-            pipeline_jobs=pipe,
-            ready_proof_count=proof_cnt,
+            cv_result=cv_cur, sim_data=sim_preview,
+            pipeline_jobs=pipe, ready_proof_count=proof_cnt,
         )
         st.divider()
         st.download_button(
             label="📥 Download Readiness Report",
-            data=report_md,
-            file_name="skillpath_readiness_report.md",
-            mime="text/markdown",
-            use_container_width=True,
+            data=report_md, file_name="skillpath_readiness_report.md",
+            mime="text/markdown", use_container_width=True,
         )
 
 # ==================================================
-# 11. STUDENT DASHBOARD HOME
+# 10. STUDENT HOME
 # ==================================================
 cv_home = st.session_state.get("cv_result")
 if cv_home:
     st.markdown(f"## Welcome back, {st.session_state.user_name} 👋")
     st.caption("Let's continue building your career.")
-
     score_now = float(cv_home.get("match_percentage", 0.0))
     miss_now = cv_home.get("missing_skills", []) or []
 
@@ -582,26 +465,13 @@ if cv_home:
             st.progress(min(score_now / 100.0, 1.0))
             st.caption(f"🎯 {len(miss_now)} skills missing for {cv_home.get('target_role', 'target role')}")
     with hc2:
-        st.markdown("""
-        <div class="dash-card">
-            <div style="font-size:26px;">📄</div>
-            <h4>CV Analyzer</h4>
-            <p>Check & improve</p>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown('<div class="dash-card"><div style="font-size:26px;">📄</div><h4>CV Analyzer</h4><p>Check & improve</p></div>', unsafe_allow_html=True)
     with hc3:
-        st.markdown("""
-        <div class="dash-card">
-            <div style="font-size:26px;">🧭</div>
-            <h4>Learning Plan</h4>
-            <p>Personalized path</p>
-        </div>
-        """, unsafe_allow_html=True)
-
+        st.markdown('<div class="dash-card"><div style="font-size:26px;">🧭</div><h4>Learning Plan</h4><p>Personalized path</p></div>', unsafe_allow_html=True)
     st.divider()
 
 # ==================================================
-# 12. TABS
+# 11. TABS
 # ==================================================
 tab1, tab2, tab3, tab4 = st.tabs([
     "📊 Readiness & Role Fit",
@@ -610,31 +480,21 @@ tab1, tab2, tab3, tab4 = st.tabs([
     "🏫 Cohort & Export",
 ])
 
-# --------------------------------------------------
-# TAB 1
-# --------------------------------------------------
+# ---------------- TAB 1 ----------------
 with tab1:
     st.header("Job Readiness, Gap Simulator & Role Comparison")
-
     uploaded_cv = st.file_uploader("Upload CV (PDF or DOCX)", type=["pdf", "docx"], key="cv_file")
     target_role = st.text_input("Primary Target Role", placeholder="e.g. Embedded Systems Intern or AI Engineer")
     consent = st.checkbox("I consent to sending my CV text to the configured AI provider for analysis.")
 
     if st.button("✨ Analyze CV & Calculate Readiness", type="primary", use_container_width=True):
-        if uploaded_cv is None:
-            st.warning("Please upload your CV first.")
-        elif not target_role.strip():
-            st.warning("Please enter a target role.")
-        elif not consent:
-            st.warning("Please provide consent first.")
+        if uploaded_cv is None: st.warning("Please upload your CV first.")
+        elif not target_role.strip(): st.warning("Please enter a target role.")
+        elif not consent: st.warning("Please provide consent first.")
         else:
             try:
                 with st.spinner("Evaluating CV skills, role requirements, and readiness..."):
-                    raw_res = analyze_cv_for_role(
-                        uploaded_file=uploaded_cv,
-                        target_role=target_role.strip()
-                    )
-
+                    raw_res = analyze_cv_for_role(uploaded_file=uploaded_cv, target_role=target_role.strip())
                     extracted = raw_res.get("extracted_skills", []) or []
                     required = raw_res.get("required_skills", []) or []
                     if extracted and required:
@@ -645,10 +505,7 @@ with tab1:
                             raw_res["matched_skills"] = re_matched
                             raw_res["missing_skills"] = re_missing
                             raw_res["skills_matched"] = len(re_matched)
-                            raw_res["match_percentage"] = round(
-                                (len(re_matched) / len(required)) * 100, 1
-                            )
-
+                            raw_res["match_percentage"] = round((len(re_matched) / len(required)) * 100, 1)
                     st.session_state.cv_result = raw_res
                     st.session_state.simulated_completed = []
                     st.session_state.score_history.append({
@@ -667,7 +524,6 @@ with tab1:
     if res:
         base_miss = list(res.get("missing_skills", []) or [])
         base_score = float(res.get("match_percentage", 0.0))
-
         st.divider()
         st.subheader("🎛️ Live Gap Simulator")
         selected_sim = st.multiselect(
@@ -677,44 +533,32 @@ with tab1:
             key="sim_multiselect"
         )
         st.session_state.simulated_completed = selected_sim
-
         sim_data = simulate_readiness_with_gains(res, selected_sim)
         proj_score = sim_data["score"]
         have_skills = sim_data["have_list"]
         rem_missing = sim_data["missing_after"]
 
-        st.markdown('<div class="score-panel">', unsafe_allow_html=True)
-        c1, c2, c3 = st.columns([2, 1, 1])
-
-        with c1:
-            st.caption(f"READINESS FOR {res.get('target_role', '').upper()}")
-            if selected_sim:
-                st.markdown(
-                    f'<div class="score-num">{base_score:.0f}% → {proj_score:.0f}%</div>',
-                    unsafe_allow_html=True
-                )
-            else:
-                st.markdown(
-                    f'<div class="score-num">{base_score:.0f}% Ready</div>',
-                    unsafe_allow_html=True
-                )
-            st.write(sim_data["reason"])
-
-        with c2:
-            st.metric("ATS Estimate", f"{sim_data['ats_10']}/10")
-            st.caption("Role keyword alignment")
-
-        with c3:
-            st.metric("Skills Covered", f"{len(have_skills)}/{max(1, len(have_skills) + len(rem_missing))}")
-            st.caption("Including simulated gaps")
-        st.markdown('</div>', unsafe_allow_html=True)
+        # FIXED: container instead of raw div
+        with st.container(border=True):
+            c1, c2, c3 = st.columns([2, 1, 1])
+            with c1:
+                st.caption(f"READINESS FOR {res.get('target_role', '').upper()}")
+                if selected_sim:
+                    st.markdown(f'<div class="score-num">{base_score:.0f}% → {proj_score:.0f}%</div>', unsafe_allow_html=True)
+                else:
+                    st.markdown(f'<div class="score-num">{base_score:.0f}% Ready</div>', unsafe_allow_html=True)
+                st.write(sim_data["reason"])
+            with c2:
+                st.metric("ATS Estimate", f"{sim_data['ats_10']}/10")
+                st.caption("Role keyword alignment")
+            with c3:
+                st.metric("Skills Covered", f"{len(have_skills)}/{max(1, len(have_skills) + len(rem_missing))}")
+                st.caption("Including simulated gaps")
 
         total_bar = max(1, len(have_skills) + len(rem_missing))
         green_pct = int(round((len(have_skills) / total_bar) * 100))
         red_pct = 100 - green_pct
-
-        st.markdown(
-            f"""
+        st.markdown(f"""
             <div style="display:flex; height:14px; border-radius:999px; overflow:hidden; margin-bottom:8px; background:#e5e7eb;">
                 <div style="width:{green_pct}%; background:#10b981;"></div>
                 <div style="width:{red_pct}%; background:#ef4444;"></div>
@@ -723,9 +567,7 @@ with tab1:
                 <span style="color:#047857; font-weight:700;">🟢 You Have ({len(have_skills)})</span>
                 <span style="color:#b91c1c; font-weight:700;">🔴 Remaining Gap ({len(rem_missing)})</span>
             </div>
-            """,
-            unsafe_allow_html=True,
-        )
+            """, unsafe_allow_html=True)
 
         col_h, col_m = st.columns(2)
         with col_h:
@@ -733,31 +575,22 @@ with tab1:
             if have_skills:
                 for sk in have_skills:
                     st.markdown(f'<span class="pill-have">✓ {sk}</span>', unsafe_allow_html=True)
-            else:
-                st.caption("None yet.")
-
+            else: st.caption("None yet.")
         with col_m:
             st.markdown("**Missing Skills**")
             if rem_missing:
                 for sk in rem_missing:
                     st.markdown(f'<span class="pill-miss">✕ {sk}</span>', unsafe_allow_html=True)
-            else:
-                st.caption("No missing skills left in simulation.")
+            else: st.caption("No missing skills left in simulation.")
 
         st.divider()
         st.subheader("🧭 Multi-Role Readiness Comparison")
-        extra_roles = st.text_input(
-            "Compare additional roles (comma-separated, optional)",
-            placeholder="e.g. Robotics Intern, Product Analyst"
-        )
+        extra_roles = st.text_input("Compare additional roles (comma-separated, optional)", placeholder="e.g. Robotics Intern, Product Analyst")
         role_rows = compare_target_roles(res, extra_roles_text=extra_roles)
         if role_rows:
             st.dataframe(role_rows, use_container_width=True)
 
-
-# --------------------------------------------------
-# TAB 2
-# --------------------------------------------------
+# ---------------- TAB 2 ----------------
 with tab2:
     st.header("Portfolio Proof & Resume Bullet Builder")
     st.write("Convert missing skills into concrete mini-projects, metrics, and draft resume bullets.")
@@ -771,95 +604,65 @@ with tab2:
     else:
         proof_specs = build_portfolio_proof_specs(miss_ctx, target_role=role_ctx)
         st.caption(f"Target Role: **{role_ctx}** • Showing actionable proof specs for top missing skills.")
-
         for spec in proof_specs:
             p_id = spec["id"]
             is_ready = p_id in st.session_state.ready_proofs
-
             with st.expander(f"🛠️ Skill Gap: {spec['skill']}", expanded=False):
                 top_a, top_b = st.columns([3, 1])
-                with top_a:
-                    st.subheader(f"Skill Gap: {spec['skill']}")
+                with top_a: st.subheader(f"Skill Gap: {spec['skill']}")
                 with top_b:
                     checked = st.checkbox("Proof Ready", value=is_ready, key=f"chk_{p_id}")
-                    if checked:
-                        st.session_state.ready_proofs.add(p_id)
-                    else:
-                        st.session_state.ready_proofs.discard(p_id)
-
+                    if checked: st.session_state.ready_proofs.add(p_id)
+                    else: st.session_state.ready_proofs.discard(p_id)
                 st.write(f"**Mini-Project Brief:** {spec['project_brief']}")
                 st.write(f"**Success Metric:** {spec['metric_target']}")
                 st.code(spec["cv_bullet_draft"], language="text")
 
         st.divider()
         st.subheader("Targeted Role Prep (14-Day Plan / CV Rewrite / Interview Qs)")
-
         a1, a2, a3 = st.columns(3)
 
-        # --- 14-Day Plan ---
         with a1:
             if st.button("Generate 14-Day Plan", type="primary", use_container_width=True):
                 try:
                     raw_plan = build_14_day_plan(miss_ctx, target_role=role_ctx)
-                    st.session_state.guided_result = {
-                        "kind": "plan",
-                        "role": role_ctx,
-                        "plan": raw_plan,
-                    }
+                    st.session_state.guided_result = {"kind": "plan", "role": role_ctx, "plan": raw_plan}
                 except Exception as e:
-                    st.session_state.guided_result = {
-                        "kind": "error",
-                        "content": f"Could not build 14-day plan: {e}",
-                    }
+                    st.session_state.guided_result = {"kind": "error", "content": f"Could not build 14-day plan: {e}"}
 
-        # --- CV Bullet Rewrite ---
         with a2:
             if st.button("Generate CV Bullet Rewrite", use_container_width=True):
-                q = (
-                    f"Rewrite resume bullets for '{role_ctx}' using strengths "
-                    f"{', '.join((cv_cur.get('matched_skills') or [])[:5]) or 'core skills'} "
-                    f"and addressing gaps {', '.join(miss_ctx[:4]) or 'none'}."
-                )
+                q = (f"Rewrite resume bullets for '{role_ctx}' using strengths "
+                     f"{', '.join((cv_cur.get('matched_skills') or [])[:5]) or 'core skills'} "
+                     f"and addressing gaps {', '.join(miss_ctx[:4]) or 'none'}.")
                 try:
                     with st.spinner("Generating tailored CV bullets..."):
                         out = product.answer(q, [])
                     st.session_state.guided_result = {
-                        "kind": "text",
-                        "title": f"Tailored CV Bullets — {role_ctx}",
+                        "kind": "text", "title": f"Tailored CV Bullets — {role_ctx}",
                         "content": out.get("answer", "No response generated."),
                     }
                 except Exception as e:
-                    st.session_state.guided_result = {
-                        "kind": "error",
-                        "content": f"CV rewrite failed: {e}",
-                    }
+                    st.session_state.guided_result = {"kind": "error", "content": f"CV rewrite failed: {e}"}
 
-        # --- Interview Questions ---
         with a3:
             if st.button("Generate Interview Questions", use_container_width=True):
-                q = (
-                    f"List 6 role-focused interview questions for '{role_ctx}' covering "
-                    f"{', '.join(miss_ctx[:4]) or 'core role topics'} with key points to cover. "
-                    f"Return ONLY a valid Markdown table with columns: # | Interview Question | Topics Covered | Key Points. "
-                    f"Keep each question on ONE row. Do not output bullet lines outside the table."
-                )
+                q = (f"List 6 role-focused interview questions for '{role_ctx}' covering "
+                     f"{', '.join(miss_ctx[:4]) or 'core role topics'} with key points to cover. "
+                     f"Return ONLY a valid Markdown table with columns: # | Interview Question | Topics Covered | Key Points. "
+                     f"Keep each question on ONE row. Do not output bullet lines outside the table.")
                 try:
                     with st.spinner("Generating interview questions..."):
                         out = product.answer(q, [])
                     raw_ans = out.get("answer", "")
                     cleaned = raw_ans.replace("<br>", "; ").replace("<br/>", "; ")
                     st.session_state.guided_result = {
-                        "kind": "text",
-                        "title": f"Interview Prep — {role_ctx}",
+                        "kind": "text", "title": f"Interview Prep — {role_ctx}",
                         "content": cleaned,
                     }
                 except Exception as e:
-                    st.session_state.guided_result = {
-                        "kind": "error",
-                        "content": f"Interview generation failed: {e}",
-                    }
+                    st.session_state.guided_result = {"kind": "error", "content": f"Interview generation failed: {e}"}
 
-        # --- Render result (outside button block) ---
         gres = st.session_state.get("guided_result")
         if gres:
             st.divider()
@@ -875,3 +678,12 @@ with tab2:
             else:
                 st.subheader(gres.get("title", "Result"))
                 st.markdown(gres.get("content", ""))
+
+# ---------------- TAB 3 ----------------
+with tab3:
+    st.header("🔎 Role-Matched Opportunities & Pipeline")
+    f_col, r_col = st.columns([1, 3], gap="large")
+
+    with f_col:
+        st.subheader("Filters")
+        opp_types = st.multiselect("Type", ["Internship", "Full-time Job", "Part-time Job", "Hackathon"], default=["Internship
