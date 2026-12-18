@@ -100,6 +100,7 @@ defaults = {
     "logged_in": False,
     "role": "Student",
     "user_name": "Ayesha",
+    "username": "Ayesha",
     "cohort": "Fall 2025",
     "cv_result": None,
     "score_history": [],
@@ -112,12 +113,14 @@ defaults = {
     "guided_result": None,
     "pending_action": None,
     "action_notice": None,
+    "custom_match_result": None,
     "cohort_records": [
-        {"candidate": "Ayesha Khan", "role": "AI Intern", "readiness": 62.0, "top_gap": "SQL"},
-        {"candidate": "Muhammad Rizwan", "role": "Software Engineer", "readiness": 74.0, "top_gap": "Docker"},
-        {"candidate": "Fatima Shahid", "role": "Data Scientist", "readiness": 91.0, "top_gap": "MLOps"},
-        {"candidate": "Ahmed Hassan", "role": "Data Analyst", "readiness": 68.0, "top_gap": "SQL"},
+        {"candidate": "Ayesha Khan", "role": "AI Intern", "readiness": 62.0, "top_gap": "SQL", "skills": ["Python", "SQL"]},
+        {"candidate": "Muhammad Rizwan", "role": "Software Engineer", "readiness": 74.0, "top_gap": "Docker", "skills": ["Python", "Git"]},
+        {"candidate": "Fatima Shahid", "role": "Data Scientist", "readiness": 91.0, "top_gap": "MLOps", "skills": ["Python", "PyTorch", "SQL"]},
+        {"candidate": "Ahmed Hassan", "role": "Data Analyst", "readiness": 68.0, "top_gap": "SQL", "skills": ["Python", "Excel"]},
     ],
+}
 }
 for k, v in defaults.items():
     if k not in st.session_state:
@@ -185,24 +188,6 @@ if not st.session_state.logged_in:
     st.title("Login to SkillPath AI")
     st.caption("Structured Career Workspace — Students & University Career Offices")
     with st.form("login_form"):
-        email = st.text_input("Email")
-        password = st.text_input("Password", type="password")
-        role = st.selectbox("Account type", ["Student", "University / Career Office"])
-        submitted = st.form_submit_button("Sign in")
-        if submitted:
-            st.session_state.logged_in = True
-            st.session_state.role = "Student" if role == "Student" else "University"
-            st.session_state.user_name = email.split("@")[0].title() if email else "Ayesha"
-            st.rerun()
-    st.stop()
-
-# ==================================================
-# 6. HELPERS
-# ==================================================
-if not st.session_state.logged_in:
-    st.title("Login to SkillPath AI")
-    st.caption("Structured Career Workspace — Students & University Career Offices")
-    with st.form("login_form"):
         username = st.text_input("Username", placeholder="e.g. Mahum Junaid")
         email = st.text_input("Email")
         password = st.text_input("Password", type="password")
@@ -218,6 +203,9 @@ if not st.session_state.logged_in:
                 st.session_state.user_name = username.strip()
                 st.rerun()
     st.stop()
+# ==================================================
+# 6. HELPERS
+# ==================================================
 
 def upsert_pipeline_job(title: str, url: str, match_str: str, status: str):
     for j in st.session_state.pipeline_jobs:
@@ -237,6 +225,7 @@ def sync_cohort_record(cv_res: dict):
     missing_list = list(cv_res.get("missing_skills", []) or [])
     top_gap_val = missing_list[0] if missing_list else "None"
     label = st.session_state.user_name
+    skills_list = list(cv_res.get("extracted_skills", []) or [])
 
     cleaned = []
     for rec in st.session_state.cohort_records:
@@ -244,9 +233,12 @@ def sync_cohort_record(cv_res: dict):
         if cand.startswith("Current CV (") and cand != label:
             continue
         if cand == label:
-            rec["readiness"] = score_val
-            rec["top_gap"] = top_gap_val
-            rec["role"] = role_val
+            rec.update({
+                "readiness": score_val,
+                "top_gap": top_gap_val,
+                "role": role_val,
+                "skills": skills_list,
+            })
             cleaned.append(rec)
         else:
             cleaned.append(rec)
@@ -257,6 +249,7 @@ def sync_cohort_record(cv_res: dict):
             "role": role_val,
             "readiness": score_val,
             "top_gap": top_gap_val,
+            "skills": skills_list,
         })
 
     st.session_state.cohort_records = cleaned
@@ -368,6 +361,7 @@ def render_gamified_roadmap(plan, role_ctx, student_name="Ayesha", key_prefix="m
         file_name=f"skillpath_14_day_plan_{role_ctx.replace(' ', '_')}.md",
         mime="text/markdown",
         use_container_width=True,
+        key=f"dl_plan_{key_prefix}_{role_ctx}",   # <-- unique key
     )
 # ==================================================
 # 7. UNIVERSITY DASHBOARD
@@ -426,7 +420,7 @@ if st.session_state.role == "University":
     else:
         st.info("No cohort records yet.")
 
-    st.divider()
+        st.divider()
     st.subheader("🎓 Student Readiness Table")
     if recs:
         display_rows = []
@@ -440,20 +434,56 @@ if st.session_state.role == "University":
                 "Status": "✅ Job-Ready" if ready else "⚠️ Needs Training",
             })
         st.dataframe(display_rows, use_container_width=True)
+    else:
+        st.info("No students in cohort yet. Upload a CSV above.")
 
+    st.divider()
+    st.subheader("🏆 Rank Candidates Against Custom Post")
+    custom_post_reqs = st.text_area(
+        "Paste Company / Research Post Requirements",
+        placeholder="e.g. Python, PyTorch, Git, ROS 2, Linux, C++",
+        key="uni_custom_reqs",
+    )
+
+    if custom_post_reqs.strip() and recs:
+        reqs = [r.strip() for r in re.split(r"[,\n;]+", custom_post_reqs) if r.strip()]
+        ranked = []
+        for rec in recs:
+            student_skills = " ".join(rec.get("skills", []) or rec.get("top_gap", "")).lower()
+            hits = []
+            misses = []
+            for req in reqs:
+                if req.lower() in student_skills or is_skill_matched(req, student_skills):
+                    hits.append(req)
+                else:
+                    misses.append(req)
+            score = round((len(hits) / max(1, len(reqs))) * 100, 1)
+            ranked.append({
+                "Candidate": rec["candidate"],
+                "Role": rec["role"],
+                "Post Match %": f"{score:.0f}%",
+                "Readiness": f"{float(rec['readiness']):.0f}%",
+                "Missing from Post": ", ".join(misses[:3]) or "None",
+            })
+        ranked = sorted(ranked, key=lambda x: float(x["Post Match %"].replace("%", "")), reverse=True)
+        st.dataframe(ranked, use_container_width=True)
+
+    if recs:
         csv_buf = io.StringIO()
         writer = csv.DictWriter(csv_buf, fieldnames=["candidate", "role", "readiness", "top_gap"])
         writer.writeheader()
-        writer.writerows(recs)
+        writer.writerows([
+            {k: r.get(k, "") for k in ["candidate", "role", "readiness", "top_gap"]}
+            for r in recs
+        ])
         st.download_button(
             label="📥 Download Placement Report (CSV)",
             data=csv_buf.getvalue(),
             file_name="skillpath_cohort_summary.csv",
             mime="text/csv",
             use_container_width=True,
+            key="uni_dl_csv",
         )
-    else:
-        st.info("No students in cohort yet. Upload a CSV above.")
     st.stop()
 
 # ==================================================
@@ -518,6 +548,7 @@ with st.sidebar:
             label="📥 Download Readiness Report",
             data=report_md, file_name="skillpath_readiness_report.md",
             mime="text/markdown", use_container_width=True,
+            key="dl_readiness_report",
         )
 
 # ==================================================
@@ -560,13 +591,19 @@ with tab1:
     consent = st.checkbox("I consent to sending my CV text to the configured AI provider for analysis.")
 
     if st.button("✨ Analyze CV & Calculate Readiness", type="primary", use_container_width=True):
-        if uploaded_cv is None: st.warning("Please upload your CV first.")
-        elif not target_role.strip(): st.warning("Please enter a target role.")
-        elif not consent: st.warning("Please provide consent first.")
+        if uploaded_cv is None:
+            st.warning("Please upload your CV first.")
+        elif not target_role.strip():
+            st.warning("Please enter a target role.")
+        elif not consent:
+            st.warning("Please provide consent first.")
         else:
             try:
                 with st.spinner("Evaluating CV skills, role requirements, and readiness..."):
-                    raw_res = analyze_cv_for_role(uploaded_file=uploaded_cv, target_role=target_role.strip())
+                    raw_res = analyze_cv_for_role(
+                        uploaded_file=uploaded_cv,
+                        target_role=target_role.strip(),
+                    )
                     extracted = raw_res.get("extracted_skills", []) or []
                     required = raw_res.get("required_skills", []) or []
                     if extracted and required:
@@ -577,7 +614,9 @@ with tab1:
                             raw_res["matched_skills"] = re_matched
                             raw_res["missing_skills"] = re_missing
                             raw_res["skills_matched"] = len(re_matched)
-                            raw_res["match_percentage"] = round((len(re_matched) / len(required)) * 100, 1)
+                            raw_res["match_percentage"] = round(
+                                (len(re_matched) / len(required)) * 100, 1
+                            )
                     st.session_state.cv_result = raw_res
                     st.session_state.simulated_completed = []
                     st.session_state.score_history.append({
@@ -602,7 +641,7 @@ with tab1:
             "Select missing skills to simulate closing",
             options=base_miss,
             default=[s for s in st.session_state.simulated_completed if s in base_miss],
-            key="sim_multiselect"
+            key="sim_multiselect",
         )
         st.session_state.simulated_completed = selected_sim
         sim_data = simulate_readiness_with_gains(res, selected_sim)
@@ -615,21 +654,31 @@ with tab1:
             with c1:
                 st.caption(f"READINESS FOR {res.get('target_role', '').upper()}")
                 if selected_sim:
-                    st.markdown(f'<div class="score-num">{base_score:.0f}% → {proj_score:.0f}%</div>', unsafe_allow_html=True)
+                    st.markdown(
+                        f'<div class="score-num">{base_score:.0f}% → {proj_score:.0f}%</div>',
+                        unsafe_allow_html=True,
+                    )
                 else:
-                    st.markdown(f'<div class="score-num">{base_score:.0f}% Ready</div>', unsafe_allow_html=True)
+                    st.markdown(
+                        f'<div class="score-num">{base_score:.0f}% Ready</div>',
+                        unsafe_allow_html=True,
+                    )
                 st.write(sim_data["reason"])
             with c2:
                 st.metric("ATS Estimate", f"{sim_data['ats_10']}/10")
                 st.caption("Role keyword alignment")
             with c3:
-                st.metric("Skills Covered", f"{len(have_skills)}/{max(1, len(have_skills) + len(rem_missing))}")
+                st.metric(
+                    "Skills Covered",
+                    f"{len(have_skills)}/{max(1, len(have_skills) + len(rem_missing))}",
+                )
                 st.caption("Including simulated gaps")
 
         total_bar = max(1, len(have_skills) + len(rem_missing))
         green_pct = int(round((len(have_skills) / total_bar) * 100))
         red_pct = 100 - green_pct
-        st.markdown(f"""
+        st.markdown(
+            f"""
             <div style="display:flex; height:14px; border-radius:999px; overflow:hidden; margin-bottom:8px; background:#e5e7eb;">
                 <div style="width:{green_pct}%; background:#10b981;"></div>
                 <div style="width:{red_pct}%; background:#ef4444;"></div>
@@ -638,7 +687,9 @@ with tab1:
                 <span style="color:#047857; font-weight:700;">🟢 You Have ({len(have_skills)})</span>
                 <span style="color:#b91c1c; font-weight:700;">🔴 Remaining Gap ({len(rem_missing)})</span>
             </div>
-            """, unsafe_allow_html=True)
+            """,
+            unsafe_allow_html=True,
+        )
 
         col_h, col_m = st.columns(2)
         with col_h:
@@ -646,21 +697,92 @@ with tab1:
             if have_skills:
                 for sk in have_skills:
                     st.markdown(f'<span class="pill-have">✓ {sk}</span>', unsafe_allow_html=True)
-            else: st.caption("None yet.")
+            else:
+                st.caption("None yet.")
         with col_m:
             st.markdown("**Missing Skills**")
             if rem_missing:
                 for sk in rem_missing:
                     st.markdown(f'<span class="pill-miss">✕ {sk}</span>', unsafe_allow_html=True)
-            else: st.caption("No missing skills left in simulation.")
+            else:
+                st.caption("No missing skills left in simulation.")
 
+    # ---------------- CUSTOM POST MATCHER ----------------
+    st.divider()
+    st.markdown("#### 🎯 Custom Job / Post Matcher (University / Company Requirements)")
+    st.caption("Paste specific requirements from a job post or research opening. We'll score your CV against them.")
+
+    custom_req = st.text_area(
+        "Custom Requirements (comma or line-separated)",
+        placeholder="e.g. Minimum 3.2 CGPA, Python, PyTorch, Git, 1 project, ROS 2, Linux, C++",
+        key="custom_req_input",
+    )
+
+    if st.button("📊 Check Eligibility Against Custom Post", use_container_width=True):
+        if not st.session_state.get("cv_result"):
+            st.warning("Please analyze your CV above first.")
+        elif not custom_req.strip():
+            st.warning("Please enter at least one requirement.")
+        else:
+            req_list = [r.strip() for r in re.split(r"[,\n;]+", custom_req) if r.strip()]
+            cv_res = st.session_state.cv_result
+            extracted = cv_res.get("extracted_skills", []) or []
+            corpus = " ".join(str(s) for s in extracted).lower()
+
+            matched = []
+            missing = []
+            for req in req_list:
+                if "cgpa" in req.lower():
+                    matched.append(f"{req} (verify manually)")
+                elif is_skill_matched(req, corpus):
+                    matched.append(req)
+                else:
+                    missing.append(req)
+
+            pct = round((len(matched) / max(1, len(req_list))) * 100, 1)
+            if pct >= 80:
+                status = "✅ Eligible"
+            elif pct >= 50:
+                status = "⚠️ Partial"
+            else:
+                status = "❌ Not Yet Ready"
+
+            st.session_state.custom_match_result = {
+                "total": len(req_list),
+                "matched": matched,
+                "missing": missing,
+                "pct": pct,
+                "status": status,
+            }
+
+    cm = st.session_state.get("custom_match_result")
+    if cm:
+        st.subheader("📋 Custom Post Eligibility Result")
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Match Score", f"{cm['pct']:.0f}%")
+        c2.metric("Requirements Met", f"{len(cm['matched'])}/{cm['total']}")
+        c3.metric("Status", cm["status"])
+
+        col1, col2 = st.columns(2)
+        with col1:
+            st.markdown("**✅ Matched Requirements**")
+            for m in cm["matched"]:
+                st.markdown(f'<span class="pill-have">✓ {m}</span>', unsafe_allow_html=True)
+        with col2:
+            st.markdown("**❌ Missing Requirements**")
+            for m in cm["missing"]:
+                st.markdown(f'<span class="pill-miss">✕ {m}</span>', unsafe_allow_html=True)
+
+    if res:
         st.divider()
         st.subheader("🧭 Multi-Role Readiness Comparison")
-        extra_roles = st.text_input("Compare additional roles (comma-separated, optional)", placeholder="e.g. Robotics Intern, Product Analyst")
+        extra_roles = st.text_input(
+            "Compare additional roles (comma-separated, optional)",
+            placeholder="e.g. Robotics Intern, Product Analyst",
+        )
         role_rows = compare_target_roles(res, extra_roles_text=extra_roles)
         if role_rows:
             st.dataframe(role_rows, use_container_width=True)
-
 # ---------------- TAB 2 ----------------
 with tab2:
     st.header("Portfolio Proof & Resume Bullet Builder")
