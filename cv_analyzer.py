@@ -1,4 +1,3 @@
-
 import json
 import re
 from pypdf import PdfReader
@@ -39,12 +38,55 @@ def extract_cv_text(uploaded_file):
 
 
 def _extract_json(response):
-    match = re.search(r"\{.*\}", response, re.DOTALL)
+    """
+    Robustly extract a JSON object from an LLM response.
+    Handles:
+      - raw JSON
+      - JSON wrapped in ```json ... ``` fences
+      - JSON followed/preceded by explanatory text
+      - multiple {...} blocks
+    """
+    if not response or not response.strip():
+        raise ValueError("AI returned an empty response.")
 
-    if not match:
-        raise ValueError("AI did not return valid JSON.")
+    text = response.strip()
 
-    return json.loads(match.group())
+    # 1. Strip markdown code fences if present
+    text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\s*```$", "", text)
+
+    # 2. Try direct parse first
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        pass
+
+    # 3. Try every {...} block using raw_decode
+    decoder = json.JSONDecoder()
+    start = 0
+    while True:
+        idx = text.find("{", start)
+        if idx == -1:
+            break
+        try:
+            obj, _ = decoder.raw_decode(text[idx:])
+            if isinstance(obj, dict):
+                return obj
+        except json.JSONDecodeError:
+            pass
+        start = idx + 1
+
+    # 4. Last resort: slice first { to last }
+    first, last = text.find("{"), text.rfind("}")
+    if first != -1 and last != -1 and last > first:
+        try:
+            return json.loads(text[first:last + 1])
+        except json.JSONDecodeError:
+            pass
+
+    raise ValueError(
+        f"AI did not return valid JSON. Preview: {response[:200]}"
+    )
 
 
 def extract_cv_skills(cv_text):
@@ -54,7 +96,7 @@ def extract_cv_skills(cv_text):
             "content": """
 Extract only skills explicitly supported by the CV.
 Do not invent skills or assume knowledge from project titles.
-Return valid JSON in this format:
+Return ONLY raw JSON, no markdown fences, no explanation, in this format:
 {"skills": ["Python", "C++"]}
 """
         },
@@ -123,7 +165,7 @@ subject knowledge and teaching methods where relevant.
 Do not assume every career requires programming.
 Avoid duplicates and irrelevant requirements.
 
-Return ONLY valid JSON:
+Return ONLY raw JSON, no markdown fences, no explanation:
 {"required_skills": ["Skill 1", "Skill 2"]}
 """
         },
