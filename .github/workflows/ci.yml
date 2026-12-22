@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: ["main", "lab13-mlops"]
+    branches: ["main", "lab13-mlops", "lab13-rubric-polish"]
   pull_request:
 
 jobs:
@@ -21,5 +21,4 @@ jobs:
       - name: Run smoke tests
         run: pytest -q
       - name: Baseline eval gate
-        run: |
-          python -c "import json; d=json.load(open('evals/baseline.json')); assert d.get('n',0)>0 and 0<=d.get('accuracy',0)<=1; print('GATE OK', d)"
+        run: python -c "import json; d=json.load(open('evals/baseline.json')); assert d.get('n',0) > 0 and 0 <= d.get('accuracy',0) <= 1; print('GATE OK', d)"
