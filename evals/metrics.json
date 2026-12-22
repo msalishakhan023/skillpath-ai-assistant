@@ -1,0 +1,8 @@
+{
+  "n": 9,
+  "accuracy": 0.4444,
+  "answerable_accuracy": 0.6667,
+  "refusal_accuracy": 0.0,
+  "latency_p95_s": 85.091,
+  "commit": "5923b0d"
+}
