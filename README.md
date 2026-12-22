@@ -832,3 +832,33 @@ Model: openai/gpt-oss-120b
 AI Provider: Groq
 Development: Python and Jupyter Notebook
 Project Type: AI / LLM Application Prototype
+
+
+
+
+## MLOps Architecture & Reliability (Lab 13)
+
+```text
+User -> Streamlit UI (port 8501, non-root appuser)
+         |-> App / Retrieval Logic
+         |     |-> Primary LLM / Tool Call
+         |     |     |-- Success -> JSON Log (PII-scrubbed) -> Drift Monitor
+         |     |     +-- Timeout/Error -> Safe Fallback + Refusal Response
+         +-> Healthcheck (/ _stcore/health)
+
+Docker Layer Caching & Security
+requirements.txt is copied and installed before COPY --chown=appuser:appuser . . so dependency layers stay cached across code edits.
+
+Container runs as non-root appuser (uid 10001) with a HEALTHCHECK against Streamlit's health endpoint.
+
+Clean install (dev/test): pip install -r requirements-dev.txt (or pip install pytest pandas numpy scipy). Keep .env out of Git; use .env.example.
+
+Architecture Decision Records (ADRs)
+ADR-01 — SQLite + MLflow Tracking (mlflow.db): Chosen for zero-server local reproducibility so baseline (5923b0d) and comparison runs remain inspectable in Git/grading audits. Trade-off: concurrent multi-user writes are limited compared to Postgres.
+
+ADR-02 — Deterministic CI Baseline Gate: .github/workflows/ci.yml runs pytest -q plus a schema/metric gate on evals/baseline.json to block broken or unverified eval artifacts before merge.
+
+Baseline vs. Comparison Notes
+Baseline (5923b0d): n=9, accuracy=0.4444, answerable_accuracy=0.6667, refusal_accuracy=0.0, latency_p95_s=81.294.
+
+Compare against a second logged run in MLflow (product-evals) using the UI or scripts/run_eval.py.
