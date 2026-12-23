@@ -862,7 +862,7 @@ Baseline vs. Comparison Notes
 Baseline (5923b0d): n=9, accuracy=0.4444, answerable_accuracy=0.6667, refusal_accuracy=0.0, latency_p95_s=81.294.
 
 Compare against a second logged run in MLflow (product-evals) using the UI or scripts/run_eval.py.
-
+---
 
 
 # Week 13: MLOps – Deployment, Evaluation & Monitoring
