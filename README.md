@@ -1139,6 +1139,388 @@ Future improvements include:
 - Monitoring real application inputs over time to identify data drift.
 - Evaluating the application under realistic deployment and concurrent-user conditions.
 
+# Week 13: Assignment Questions and Check Your Understanding
+
+# Part A: MLOps Reflection and Practical Questions
+
+## 1. Dependency Management, API Changes and Secrets
+
+### Library/API Changes
+
+**MLflow 3.x**
+
+During the semester, we encountered an important change in MLflow tracking-store behaviour. The older file-based `./mlruns` store is in maintenance mode, and newer MLflow versions may refuse it in certain configurations.
+
+To avoid this issue, SkillPath AI uses a SQLite tracking database instead:
+
+```python
+mlflow.set_tracking_uri("sqlite:///mlflow.db")
+mlflow.set_experiment("product-evals")
+```
+
+This allows evaluation runs to be recorded in `mlflow.db` and inspected through the MLflow interface.
+
+Tutorials that rely on the old default tracking configuration may need to be updated to specify the tracking URI explicitly.
+
+**Evaluation command:**
+
+```bash
+python scripts/run_eval.py --out evals/metrics.json
+```
+
+To save the evaluation as a baseline:
+
+```bash
+cp evals/metrics.json evals/baseline.json
+```
+
+The baseline is preserved for comparison with future evaluation runs.
+
+### Requirements Files
+
+SkillPath AI uses two requirements files to separate runtime and development dependencies.
+
+**1. requirements.txt (Runtime Dependencies)**
+
+```text
+openai
+mcp
+sentence-transformers
+numpy
+pandas
+pypdf
+python-docx
+tavily-python
+streamlit==1.66.0
+```
+
+**2. requirements-dev.txt (Development and Testing Dependencies)**
+
+```text
+-r requirements.txt
+pytest==9.1.1
+mlflow==3.16.1
+scipy==1.17.1
+```
+
+The runtime file contains the libraries needed to run the application. The development file includes runtime dependencies and additional packages for automated testing, experiment tracking and statistical monitoring.
+
+### Configuration and Secret Management
+
+| Configuration / Secret | Storage Location |
+|---|---|
+| LLM API key (`LLM_API_KEY`) | Kaggle Secrets / deployment environment secrets |
+| Tavily API key (`TAVILY_API_KEY`) | Kaggle Secrets / deployment environment secrets |
+| Example environment configuration | `.env.example` |
+| Actual API keys | Environment variables or Streamlit secrets |
+| MLflow tracking URI | `sqlite:///mlflow.db` |
+| MLflow experiment name | `product-evals` |
+| Runtime dependencies | `requirements.txt` |
+| Development dependencies | `requirements-dev.txt` |
+
+API keys are not committed to GitHub or copied into the Docker image. They are supplied securely through environment variables or the deployment platform's secret-management mechanism.
+
+---
+
+## 2. Baseline Metrics and Experiment Comparison
+
+The Week 9 baseline evaluation used nine questions.
+
+### Baseline Metrics
+
+| Metric | Baseline |
+|---|---:|
+| Number of questions | 9 |
+| Overall accuracy | 44.44% |
+| Answerable accuracy | 66.67% |
+| Refusal accuracy | 0% |
+| P95 latency | 81.294 seconds |
+
+### Week 13 MLflow Experiment Results
+
+Two evaluation runs were recorded in the `product-evals` experiment using the same nine-question evaluation set.
+
+| Metric | Run 1 | Run 2 |
+|---|---:|---:|
+| Overall accuracy | 44.44% | 44.44% |
+| Answerable accuracy | 66.67% | 66.67% |
+| Refusal accuracy | 0% | 0% |
+| P95 latency | 85.091 s | 81.294 s |
+| Number of questions | 9 | 9 |
+
+Both runs used `scripts/run_eval.py` and were associated with Git commit `5923b0d`.
+
+**Which run is better?**
+
+Run 2 performed better in terms of P95 latency because it recorded 81.294 seconds compared with 85.091 seconds in Run 1. However, both runs achieved the same accuracy.
+
+**Is the difference larger than the Week 9 confidence interval?**
+
+The Week 9 confidence interval was not available in the recorded baseline metrics. Therefore, we cannot determine whether the difference is statistically significant or larger than the confidence interval.
+
+More evaluation questions and additional experiments are needed to establish reliable performance improvements.
+
+---
+
+## 3. Docker Image Size and Layer Caching
+
+The SkillPath AI application was containerized using Docker with the `python:3.11-slim` base image.
+
+### Docker Image Details
+
+| Measurement | Result |
+|---|---:|
+| Image tag | `skillpath-ai:week13` |
+| Image content size | 3.54 GB |
+| Docker disk usage | 10.6 GB |
+
+### Build Observations
+
+| Build observation | Time |
+|---|---:|
+| Cached rebuild | 2.5 seconds |
+| Second cached rebuild | 3.4 seconds |
+| Additional build/export operation | 371.1 seconds |
+
+The Docker build logs showed that Docker reused cached layers, including the dependency installation and source-copy steps.
+
+**Why is `requirements.txt` copied before the rest of the application code?**
+
+Docker builds images in layers. Copying and installing dependencies before copying the application source allows Docker to reuse the dependency installation layer when application code changes but dependencies remain unchanged.
+
+This reduces rebuild time.
+
+**What happens if `COPY . .` is moved above the pip installation command?**
+
+If application files are copied before dependencies are installed, changes to those files can invalidate the cache for the dependency installation layer. Docker may then reinstall the dependencies, increasing rebuild time.
+
+**Experiment limitation:**
+
+The available evidence documents the existing Dockerfile and its cached builds. The alternative Dockerfile ordering experiment was not separately completed and timed. Therefore, no measured before-and-after comparison is claimed.
+
+The image size also identifies an opportunity for future optimisation through dependency reduction and a smaller runtime image.
+
+---
+
+## 4. CI/CD Red and Green Runs, Metric Tolerances and Evaluation Cost
+
+### GitHub Actions Evidence
+
+- Failed CI Run #10: [View CI run](https://github.com/msalishakhan023/skillpath-ai-assistant/actions/runs/51134391763)
+- Successful CI Run #15: [View successful CI run](https://github.com/msalishakhan023/skillpath-ai-assistant/actions/runs/51357775535)
+
+The red run demonstrated that the CI pipeline could detect implementation problems. After the necessary corrections, the green run completed successfully.
+
+The CI workflow includes:
+
+- Automated tests using `pytest`.
+- Evaluation dataset schema validation.
+- Baseline metric validation.
+- Monitoring helper tests.
+- PII redaction tests.
+
+The latest recorded test result was **4 passed**.
+
+### Metric Tolerances
+
+The current CI baseline gate checks that the evaluation count is greater than zero and that overall accuracy is between 0 and 1.
+
+The following are proposed future performance targets, not currently enforced CI thresholds:
+
+| Metric | Proposed Target | Reason |
+|---|---:|---|
+| Overall accuracy | At least 50% | Improve over the current 44.44% baseline |
+| Answerable accuracy | At least 70% | Improve correct answers to supported questions |
+| Refusal accuracy | At least 80% | Improve handling of unsupported questions |
+| P95 latency | Below 80 seconds | Reduce slow responses |
+
+These targets can be reviewed as more evaluation results become available.
+
+### Evaluation Frequency and Token Cost
+
+A weekly full evaluation is proposed to monitor changes in model behaviour without running the complete evaluation after every small code update.
+
+The current evaluation dataset contains nine questions.
+
+Weekly token usage can be estimated using:
+
+`Weekly tokens = Questions × Average tokens per question × Weekly runs`
+
+For example, assuming 2,000 combined input and output tokens per question:
+
+`9 × 2,000 × 1 = 18,000 tokens per week`
+
+This is an illustrative estimate, not measured usage. Actual token consumption should be calculated using the model provider's usage records.
+
+---
+
+## 5. Data Drift Report and Response
+
+The monitoring utilities use Population Stability Index (PSI) and the Kolmogorov–Smirnov (KS) test to detect changes in input distributions.
+
+### Recorded Drift Report
+
+```json
+{
+  "feature": "response_length",
+  "psi": 8.84,
+  "ks_stat": 1.0,
+  "ks_p": 0.0,
+  "level": "ALERT"
+}
+```
+
+### Interpretation
+
+The PSI value of 8.84 and KS statistic of 1.00 indicate a substantial difference between the reference and current sample distributions.
+
+The drift severity was classified as `ALERT`.
+
+**What changed in the world?**
+
+The demonstration used deliberately different simulated datasets. Therefore, this result does not establish that real users or real-world inputs have changed.
+
+**What should we do if this occurs in production?**
+
+1. Investigate which feature or input distribution has changed.
+2. Review recent user questions and application logs while protecting personal information.
+3. Identify new question categories or changing user needs.
+4. Add representative new examples to the evaluation dataset.
+5. Rerun the evaluation and compare results with the baseline.
+6. Update the reference distribution only after reviewing and validating the new data.
+
+The drift report demonstrates the monitoring functionality, not a confirmed production incident.
+
+---
+
+# Part B: Check Your Understanding
+
+Each team member answers the following questions individually.
+
+## Member 1: Mahum Junaid
+
+### 1. Why is `requirements.txt` copied before the rest of the code in the Dockerfile?
+
+Docker uses layers to cache build steps. By copying and installing `requirements.txt` first, Docker can reuse the dependency installation layer when application source code changes but dependencies remain the same. This saves build time.
+
+### 2. An SLO of 99.9% over 30 days allows how many minutes of failure?
+
+There are 30 days in the period.
+
+`30 × 24 × 60 = 43,200 minutes`
+
+Allowed downtime:
+
+`43,200 × 0.001 = 43.2 minutes`
+
+Therefore, a 99.9% availability SLO allows **43.2 minutes of downtime in 30 days**.
+
+### 3. Three components in a chain have 99.9%, 99% and 99.9% availability. What is the whole product's availability?
+
+For dependent components in a serial chain, multiply their availability:
+
+`0.999 × 0.99 × 0.999 = 0.98802099`
+
+Overall availability:
+
+**98.80% approximately.**
+
+### 4. Reference shares [0.5, 0.5], current [0.3, 0.7]. Compute the PSI.
+
+The PSI formula is:
+
+`PSI = Σ (Current - Reference) × ln(Current / Reference)`
+
+First category:
+
+`(0.3 - 0.5) × ln(0.3 / 0.5) = 0.1022`
+
+Second category:
+
+`(0.7 - 0.5) × ln(0.7 / 0.5) = 0.0673`
+
+Total:
+
+`PSI = 0.1022 + 0.0673 = 0.1695`
+
+The PSI is approximately **0.1695**, indicating a moderate distribution change under common PSI interpretation thresholds.
+
+### 5. A canary expects 16 errors and sees 20. Should you roll back?
+
+The observed errors are 25% higher than expected.
+
+`(20 - 16) / 16 × 100 = 25%`
+
+This should trigger an investigation and comparison against the predefined canary error tolerance. If the rollback threshold has been exceeded, the deployment should be rolled back.
+
+The decision should not be based only on the absolute error count.
+
+### 6. Why must the API key never be copied into the Docker image?
+
+An API key inside a Docker image can be exposed to anyone who can inspect or access the image. It may also remain in image layers even after an attempted deletion.
+
+API keys should be supplied securely at runtime through environment variables or a secret manager.
+
+---
+
+## Member 2: Alisha Khan
+
+### 1. Why is `requirements.txt` copied before the rest of the code in the Dockerfile?
+
+It improves Docker build efficiency. Dependencies usually do not change as often as application code, so Docker can reuse the cached dependency layer instead of reinstalling packages after every code update.
+
+### 2. An SLO of 99.9% over 30 days allows how many minutes of failure?
+
+There are 43,200 minutes in 30 days.
+
+`43,200 × 0.001 = 43.2 minutes`
+
+Therefore, the allowed downtime is **43.2 minutes**.
+
+### 3. Three components in a chain have 99.9%, 99% and 99.9% availability. What is the whole product's availability?
+
+Since all three components are required for the product to work, their availability is multiplied:
+
+`0.999 × 0.99 × 0.999 = 0.98802099`
+
+The overall product availability is approximately **98.80%**.
+
+### 4. Reference shares [0.5, 0.5], current [0.3, 0.7]. Compute the PSI.
+
+Using:
+
+`PSI = Σ (Current - Reference) × ln(Current / Reference)`
+
+The first category contributes approximately 0.1022 and the second approximately 0.0673.
+
+`PSI = 0.1022 + 0.0673 = 0.1695`
+
+The final PSI is approximately **0.1695**, indicating a moderate distribution change.
+
+### 5. A canary expects 16 errors and sees 20. Should you roll back?
+
+The canary has 20 errors instead of the expected 16, representing a 25% increase.
+
+We should investigate the increase and compare it with the predefined rollback threshold. If the threshold is exceeded, we should roll back to protect users.
+
+### 6. Why must the API key never be copied into the Docker image?
+
+Docker images can be shared, downloaded and inspected. If an API key is stored inside an image, other people may obtain it and misuse the account.
+
+Secrets should be injected securely when the container runs, using environment variables or a secret manager.
+
+---
+
+# Final Reflection
+
+Week 13 helped us understand how MLOps practices support the development and reliability of an AI application.
+
+Through SkillPath AI, we implemented automated testing, CI validation, MLflow experiment tracking, Docker containerisation, privacy-safe logging and data drift detection.
+
+The experiments also identified areas requiring further improvement, particularly response latency, model accuracy, refusal handling and Docker image size.
+
+This work established a foundation for making SkillPath AI more reliable, maintainable and suitable for future deployment.
+
 
 Project: SkillPath AI
 Model: openai/gpt-oss-120b
