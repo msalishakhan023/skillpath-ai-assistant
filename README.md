@@ -968,15 +968,15 @@ The Week 13 experiments maintained the same accuracy. Run 2 matched the baseline
 
 **1. Experiment comparison**
 
-![MLflow experiment comparison](docs/evidence/mlflow-comparison.png)
+![MLflow experiment comparison](docs/evidence/week13/mlflow-comparison.png)
 
 **2. Run 1 details**
 
-![MLflow Run 1](docs/evidence/mlflow-run1.png)
+![MLflow Run 1](docs/evidence/week13/mlflow-run1.png)
 
 **3. Run 2 details**
 
-![MLflow Run 2](docs/evidence/mlflow-run2.png)
+![MLflow Run 2](docs/evidence/week13/mlflow-run2.png)
 
 Additional evidence, including the runs list and parallel coordinates visualization, is available in the `docs/evidence/week13/mlflow/` folder.
 
