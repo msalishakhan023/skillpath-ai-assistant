@@ -1004,3 +1004,28 @@ Implemented monitoring utilities for privacy-safe logging and input data drift d
 **Evidence:** ![Monitoring Demo - PII Redaction and Data Drift](monitoring/monitoring-demo.png)
 
 *Note: Drift results use simulated sample data for demonstration purposes.*
+
+## Docker Build and Layer Caching
+
+The SkillPath AI application was containerized using Docker with
+a Python 3.11 slim base image.
+
+**Image details**
+- Image tag: `skillpath-ai:week13`
+- Image content size: 3.54 GB
+- Docker disk usage: 10.6 GB
+
+**Build observations**
+- Cached rebuild: 2.5 seconds
+- Second cached rebuild: 3.4 seconds
+- Another build/export operation: 371.1 seconds
+- Docker reused cached layers for the working directory,
+  dependency installation, user creation, and source-copy steps.
+
+**Observation:** Docker layer caching significantly reduced
+the time required for repeated builds. However, the image
+size is relatively large and could be reduced through
+dependency optimisation and a smaller runtime image.
+
+**Evidence:** See the Docker build and caching screenshots
+in `docs/evidence/week13/`.
