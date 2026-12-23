@@ -980,3 +980,27 @@ The Week 13 experiments maintained the same accuracy. Run 2 matched the baseline
 
 Additional evidence, including the runs list and parallel coordinates visualization, is available in the `docs/evidence/week13/mlflow/` folder.
 
+### Monitoring and Observability
+
+Implemented monitoring utilities for privacy-safe logging and input data drift detection.
+
+**Privacy-safe logging**
+- Structured JSON logs with timestamps, event names and request IDs.
+- Automatic redaction of email addresses, phone numbers and API tokens.
+- Verified using a sample logging demonstration.
+
+**Data drift detection**
+- Population Stability Index (PSI) and Kolmogorov–Smirnov (KS) statistical testing.
+- Drift severity classification: `stable`, `watch`, and `ALERT`.
+- Demonstration using reference and current sample datasets detected a significant distribution shift.
+
+**Demo results:**
+- Email, phone and API token were successfully redacted.
+- PSI: 8.84
+- KS statistic: 1.00
+- KS p-value: 0.0000 (rounded)
+- Drift level: ALERT
+
+**Evidence:** `docs/evidence/week13/monitoring-demo.png`
+
+*Note: Drift results use simulated sample data for demonstration purposes.*
