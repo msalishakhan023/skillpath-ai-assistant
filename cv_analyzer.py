@@ -6,7 +6,7 @@ import time
 from pypdf import PdfReader
 from docx import Document
 
-from week10_rag import chat, rag_answer
+from week10_rag import chat, retrieve_context
 from product import _run_async, get_server_params, format_tool_result
 
 from mcp import ClientSession
@@ -93,6 +93,7 @@ def _extract_json(response):
     )
 
 
+
 def analyze_cv_and_requirements(cv_text, target_role):
 
     question = (
@@ -100,23 +101,17 @@ def analyze_cv_and_requirements(cv_text, target_role):
         f"are required for a {target_role}?"
     )
 
-    # STEP 1: RAG retrieval
+    # STEP 1: Retrieve career context without an extra AI call
     rag_start = time.perf_counter()
 
-    career_context = rag_answer(question)
+    career_context = retrieve_context(question)
 
     print(
         f"[PERFORMANCE] RAG retrieval: "
         f"{time.perf_counter() - rag_start:.2f}s"
     )
 
-    if isinstance(career_context, dict):
-        found = career_context.get("found", False)
-        career_context = career_context.get("answer", "")
-    else:
-        found = bool(career_context)
-
-    if not found:
+    if not career_context:
         career_context = (
             "No sufficiently relevant information was found "
             "in the career documents. Use general professional "
@@ -156,6 +151,7 @@ Return ONLY valid JSON in this exact format:
         }
     ]
 
+    # STEP 3: One combined AI call
     ai_start = time.perf_counter()
 
     response = chat(
@@ -169,6 +165,7 @@ Return ONLY valid JSON in this exact format:
         f"{time.perf_counter() - ai_start:.2f}s"
     )
 
+    # STEP 4: Parse and validate results
     data = _extract_json(response)
 
     current_skills = data.get("current_skills", [])
