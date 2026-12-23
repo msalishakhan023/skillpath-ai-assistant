@@ -640,6 +640,13 @@ if cv_home:
         st.markdown('<div class="dash-card"><div style="font-size:26px;">🧭</div><h4>Learning Plan</h4><p>Personalized path</p></div>', unsafe_allow_html=True)
     st.divider()
 
+##helper fun
+def clean_chat_citations(answer):
+    """Remove raw citation markers from displayed answers."""
+    answer = re.sub(r"【\d+†source】", "", answer)
+    answer = re.sub(r"\s{2,}", " ", answer)
+    return answer.strip()
+
 # ==================================================
 # 11. TABS
 # ==================================================
@@ -1162,6 +1169,8 @@ with tab4:
     else:
         st.info("No cohort records yet.")
 
+
+
 # ---------------- TAB 5: CAREER CHAT (Lab 12 RAG + Agent + Confirmation + Feedback) ----------------
 with tab5:
     st.header("💬 Career Chat")
@@ -1170,20 +1179,34 @@ with tab5:
     # Render conversation
     for i, msg in enumerate(st.session_state.chat_history):
         with st.chat_message(msg["role"]):
-            st.write(msg["content"])
+
+            content = msg.get("content", "")
+
+            # Remove raw citation markers
+            content = re.sub(r"【\d+†source】", "", content)
+            content = re.sub(r"\s{2,}", " ", content).strip()
+
+            st.markdown(content)
+
+            # Display actual source names
             if msg.get("sources"):
-                st.caption("Sources: " + "; ".join(msg["sources"]))
+                st.markdown("**Sources:**")
+                for source in msg["sources"]:
+                    st.caption(f"📄 {source}")
+
+            # Feedback buttons
             if msg["role"] == "assistant" and not msg.get("rated"):
                 c1, c2, _ = st.columns([1, 1, 8])
+
                 if c1.button("👍", key=f"up_{i}"):
                     msg["rated"] = "up"
                     log_event("rating", msg.get("question", ""), msg["content"], "up")
                     st.rerun()
+
                 if c2.button("👎", key=f"down_{i}"):
                     msg["rated"] = "down"
                     log_event("rating", msg.get("question", ""), msg["content"], "down")
                     st.rerun()
-
     # New question
     question = st.chat_input("Ask about careers, skills, jobs, documents...")
     if question:
