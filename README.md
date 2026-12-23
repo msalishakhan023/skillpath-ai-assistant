@@ -1001,6 +1001,6 @@ Implemented monitoring utilities for privacy-safe logging and input data drift d
 - KS p-value: 0.0000 (rounded)
 - Drift level: ALERT
 
-**Evidence:** `docs/evidence/week13/monitoring-demo.png`
+**Evidence:** `![Monitoring Demo - PII Redaction and Data Drift](monitoring/monitoring-demo.png)`
 
 *Note: Drift results use simulated sample data for demonstration purposes.*
