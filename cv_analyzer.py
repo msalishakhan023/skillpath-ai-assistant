@@ -89,35 +89,78 @@ def _extract_json(response):
     )
 
 
-def extract_cv_skills(cv_text):
+
+def analyze_cv_and_requirements(cv_text, target_role):
+    question = (
+        f"What skills, qualifications, tools, and competencies "
+        f"are required for a {target_role}?"
+    )
+
+    career_context = rag_answer(question)
+
+    if isinstance(career_context, dict):
+        found = career_context.get("found", False)
+        career_context = career_context.get("answer", "")
+    else:
+        found = bool(career_context)
+
+    if not found:
+        career_context = (
+            "No sufficiently relevant information was found "
+            "in the career documents. Use general professional "
+            "knowledge to identify typical role requirements."
+        )
+
     messages = [
         {
             "role": "system",
             "content": """
-Extract only skills explicitly supported by the CV.
-Do not invent skills or assume knowledge from project titles.
-Return ONLY raw JSON, no markdown fences, no explanation, in this format:
-{"skills": ["Python", "C++"]}
+You are a professional career guidance assistant.
+
+Analyze the supplied CV and target career role.
+
+1. Extract only skills explicitly supported by the CV.
+2. Identify skills normally required for the target role.
+3. Use the supplied career context when relevant.
+4. Do not invent CV skills.
+5. Avoid duplicate or irrelevant skills.
+6. Include technical, practical and soft skills.
+
+Return ONLY valid JSON in this exact format:
+{
+  "current_skills": ["Python", "Communication"],
+  "required_skills": ["Python", "Problem Solving"]
+}
 """
         },
         {
             "role": "user",
-            "content": f"Extract skills from this CV:\n\n{cv_text}"
+            "content": (
+                f"TARGET ROLE:\n{target_role}\n\n"
+                f"CAREER CONTEXT:\n{career_context}\n\n"
+                f"CV CONTENT:\n{cv_text}"
+            )
         }
     ]
 
     response = chat(
         messages,
         temperature=0.0,
-        max_tokens=1024
+        max_tokens=1200
     )
 
-    skills = _extract_json(response).get("skills", [])
+    data = _extract_json(response)
 
-    if not isinstance(skills, list) or not skills:
+    current_skills = data.get("current_skills", [])
+    required_skills = data.get("required_skills", [])
+
+    if not isinstance(current_skills, list) or not current_skills:
         raise ValueError("No skills could be extracted from this CV.")
 
-    return skills
+    if not isinstance(required_skills, list) or not required_skills:
+        raise ValueError("Could not identify career requirements.")
+
+    return current_skills, required_skills
 
 
 def generate_required_skills(target_role):
@@ -218,15 +261,17 @@ async def _compare_skills(current_skills, required_skills):
             return json.loads(format_tool_result(result))
 
 
+
 def analyze_cv_for_role(uploaded_file, target_role):
     if not target_role or not target_role.strip():
         raise ValueError("Please enter a target career role.")
 
     cv_text = extract_cv_text(uploaded_file)
 
-    current_skills = extract_cv_skills(cv_text)
-
-    required_skills = generate_required_skills(target_role)
+    current_skills, required_skills = analyze_cv_and_requirements(
+        cv_text,
+        target_role.strip()
+    )
 
     gap_analysis = _run_async(
         _compare_skills(current_skills, required_skills)
