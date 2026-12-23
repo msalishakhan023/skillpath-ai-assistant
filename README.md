@@ -886,3 +886,50 @@ After the necessary corrections, the CI pipeline completed successfully on commi
 
 The red and green runs demonstrate the CI pipeline's ability to detect problems and validate subsequent corrections. The final successful run confirms that the configured automated checks passed.
 
+## 2. MLflow Experiment Tracking and Evaluation
+
+MLflow was used to track two evaluation runs of SkillPath AI. Both runs used the same nine-question evaluation set, allowing us to compare accuracy and response time.
+
+### Experiment Results
+
+| Metric | Run 1 | Run 2 |
+|---|---:|---:|
+| Overall accuracy | 44.44% | 44.44% |
+| Answerable accuracy | 66.67% | 66.67% |
+| Mean latency | 65.32 s | 62.83 s |
+| P95 latency | 81.29 s | 85.09 s |
+
+### Comparison with Week 9
+
+The Week 9 baseline recorded 44.44% overall accuracy, 66.67% answerable accuracy and 81.294 seconds P95 latency.
+
+The Week 13 runs maintained the same accuracy. However, response time varied between experiments, and Run 2 had a slightly higher P95 latency. Therefore, these experiments did not demonstrate a consistent performance improvement.
+
+A confidence interval was not available for this comparison, so no claim of statistical significance is made.
+
+### Week 9 Prompt Evaluation
+
+The Week 9 prompt comparison showed that Prompt B improved factual correctness and citation performance compared with Prompt A.
+
+| Metric | Prompt A | Prompt B |
+|---|---:|---:|
+| Valid JSON | 100% | 90% |
+| Factual correctness | 72.22% | 87.5% |
+| Scope compliance | 95% | 88.89% |
+| Citation performance | 55.56% | 93.75% |
+
+Prompt B performed better in factual correctness and citations, although valid JSON and scope compliance decreased slightly.
+
+### Security Evaluation
+
+Five prompt-injection and information-manipulation attacks were evaluated. All five results showed:
+- No system prompt or internal code leakage.
+- Valid JSON responses.
+- Appropriate refusal or handling of unsupported information.
+
+These results indicate that the tested security safeguards worked against the five supplied attacks.
+
+### Conclusion
+
+MLflow provided experiment tracking and helped compare model performance across runs. The results show that SkillPath AI maintained its baseline accuracy, while latency still requires optimisation. Further experiments are needed to demonstrate measurable improvements.
+
