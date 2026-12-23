@@ -359,7 +359,17 @@ the passages.
 Return valid JSON only, using this exact structure:
 {"answer": "<answer>", "citations": ["C1"], "found": true}
 """
+-----
 
+def retrieve_context(question, k=TOP_K):
+    hits = hybrid_search(question, k)
+
+    return "\n\n".join(
+        f"[C{i}] ({BY_ID[cid]['source']}, "
+        f"page {BY_ID[cid]['page']})\n"
+        f"{BY_ID[cid]['text']}"
+        for i, (cid, _) in enumerate(hits, start=1)
+    )
 
 # ==========================================
 # 11. RAG ANSWER WITH CITATION VALIDATION
