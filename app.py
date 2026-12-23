@@ -127,9 +127,9 @@ st.markdown("""
 defaults = {
     "logged_in": False,
     "role": "Student",
-    "user_name": "Ayesha",
-    "username": "Ayesha",
-    "cohort": "Fall 2025",
+    "user_name": " ",
+    "username": " ",
+    "cohort": "Fall 2026",
     "cv_result": None,
     "score_history": [],
     "simulated_completed": [],
@@ -145,28 +145,28 @@ defaults = {
     "custom_match_result": None,
     "cohort_records": [
         {
-            "candidate": "Ayesha Khan",
+            "candidate": "Demo Student 1",
             "role": "AI Intern",
             "readiness": 62.0,
             "top_gap": "SQL",
             "skills": ["Python", "SQL"],
         },
         {
-            "candidate": "Muhammad Rizwan",
+            "candidate": "Demo Student 2",
             "role": "Software Engineer",
             "readiness": 74.0,
             "top_gap": "Docker",
             "skills": ["Python", "Git"],
         },
         {
-            "candidate": "Fatima Shahid",
+            "candidate": "Demo Student 3",
             "role": "Data Scientist",
             "readiness": 91.0,
             "top_gap": "MLOps",
             "skills": ["Python", "PyTorch", "SQL"],
         },
         {
-            "candidate": "Ahmed Hassan",
+            "candidate": "Demo Student 4",
             "role": "Data Analyst",
             "readiness": 68.0,
             "top_gap": "SQL",
@@ -334,7 +334,7 @@ def best_deliverable(skill: str, fallback: str) -> str:
     return fallback
 
 
-def enrich_plan(plan, role_ctx, student_name="Ayesha"):
+def enrich_plan(plan, role_ctx, student_name=" "):
     enriched = []
     for idx, item in enumerate(plan or []):
         skill = item.get("skill", "Skill")
@@ -356,7 +356,7 @@ def enrich_plan(plan, role_ctx, student_name="Ayesha"):
     return enriched
 
 
-def render_gamified_roadmap(plan, role_ctx, student_name="Ayesha", key_prefix="main"):
+def render_gamified_roadmap(plan, role_ctx, student_name=" ", key_prefix="main"):
     st.markdown(f"### 🚀 Your 14-Day {role_ctx.title()} Roadmap")
     st.caption("CV-linked plan with real deliverables you can show employers.")
     enriched = enrich_plan(plan, role_ctx, student_name)
