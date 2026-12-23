@@ -168,8 +168,8 @@ Keep responses clear, helpful and concise.
 
 SIDE_EFFECTS = {"save_opportunity"}
 
-MAX_STEPS = 6
-MAX_CALLS = 8
+MAX_STEPS = 4
+MAX_CALLS = 5
 
 
 # --------------------------------------------------
@@ -574,21 +574,27 @@ async def run_agent(question, history=None):
 # --------------------------------------------------
 
 
+
 def _answer_without_confirmation(question: str, history: list) -> dict:
     """
-    Returns:
-    {
-        'answer': str,
-        'sources': [str],
-        'pending_action': dict or None
-    }
+    Run the agent once.
+    Avoid a second automatic RAG or general AI generation call.
     """
+
+    import time
+
+    start_time = time.perf_counter()
 
     agent_result = _run_async(
         run_agent(question, history)
     )
 
-    # Protected actions always require user confirmation.
+    print(
+        f"[PERFORMANCE] Total agent time: "
+        f"{time.perf_counter() - start_time:.2f}s"
+    )
+
+    # Preserve the human confirmation gate.
     if agent_result["pending_action"] is not None:
         return {
             "answer": agent_result["answer"],
@@ -596,125 +602,12 @@ def _answer_without_confirmation(question: str, history: list) -> dict:
             "pending_action": agent_result["pending_action"]
         }
 
-    # Preserve MCP skill-gap analysis.
-    used_skill_analysis = any(
-        item["tool"] == "analyze_skill_gaps"
-        for item in agent_result["trace"]
-    )
-
-    if used_skill_analysis:
-        return {
-            "answer": agent_result["answer"],
-            "sources": agent_result["sources"],
-            "pending_action": None
-        }
-
-    # Try document-based RAG first.
-    rag_result = rag_answer(question)
-
-    if rag_result.get("found", False) and rag_result.get("valid", False):
-
-        cited_chunks = rag_result.get("cited_chunks", [])
-        sources = []
-
-        for item in cited_chunks:
-            if isinstance(item, str):
-                match = re.match(r"(.+)#p(\d+)c\d+", item)
-
-                if match:
-                    source_name = (
-                        f"{match.group(1)}, page {match.group(2)}"
-                    )
-                else:
-                    source_name = item
-
-            elif isinstance(item, dict):
-                source_name = (
-                    f"{item.get('source', 'Unknown source')}, "
-                    f"page {item.get('page', 'Unknown')}"
-                )
-            else:
-                source_name = str(item)
-
-            if source_name not in sources:
-                sources.append(source_name)
-
-        return {
-            "answer": rag_result["answer"],
-            "sources": sources,
-            "pending_action": None
-        }
-
-    # No relevant documents found: use general AI knowledge.
-    from week10_rag import chat
-
-    messages = [
-        {
-            "role": "system",
-            "content": """
-You are SkillPath AI, a helpful career guidance assistant.
-
-Answer the user's question using your general knowledge
-when the uploaded career documents do not contain the answer.
-
-You can discuss different professions, including teaching,
-engineering, graphic design, business, technology and other fields.
-
-Give practical, clear and relevant guidance.
-Do not invent official job vacancies, application deadlines,
-qualifications or statistics.
-
-For regulated professions, explain when requirements
-depend on the country or institution.
-
-Be honest about uncertainty.
-Do not claim that your answer came from uploaded documents
-when it did not.
-"""
-        }
-    ]
-
-    # Include recent conversation context.
-    recent_history = history[-8:] if isinstance(history, list) else []
-
-    for item in recent_history:
-        if not isinstance(item, dict):
-            continue
-
-        role = item.get("role")
-        content = item.get("content")
-
-        if role not in ("user", "assistant"):
-            continue
-
-        if not isinstance(content, str) or not content.strip():
-            continue
-
-        # Avoid repeating the current question.
-        if role == "user" and content.strip() == question.strip():
-            continue
-
-        messages.append({
-            "role": role,
-            "content": content
-        })
-
-    messages.append({
-        "role": "user",
-        "content": question
-    })
-
-    ai_answer = chat(
-        messages,
-        temperature=0.2,
-        max_tokens=900
-    )
-
+    # Return the agent's answer directly.
+    # It can use search_documents, web_search,
+    # and analyze_skill_gaps when needed.
     return {
-        "answer": ai_answer,
-        "sources": [
-            "General AI knowledge (not retrieved from uploaded documents)"
-        ],
+        "answer": agent_result["answer"],
+        "sources": agent_result["sources"],
         "pending_action": None
     }
 
