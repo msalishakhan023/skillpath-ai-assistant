@@ -1029,3 +1029,21 @@ dependency optimisation and a smaller runtime image.
 
 **Evidence:** See the Docker build and caching screenshots
 in `docs/evidence/week13/`.
+
+### Docker Evidence
+
+**Docker image size**
+
+![Docker Image Size](docs/evidence/week13/docker-image-size.png)
+
+**Cached rebuild after source change**
+
+![Docker Cache Check](docs/evidence/week13/docker-cache-check.png)
+
+**Cached rebuild**
+
+![Docker Cached Rebuild](docs/evidence/week13/docker-cached-rebuild.png)
+
+**Docker build and export**
+
+![Docker Build Export](docs/evidence/week13/docker-build-export.png)
