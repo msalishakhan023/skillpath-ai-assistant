@@ -1,5 +1,8 @@
+
 import json
 import re
+import time
+
 from pypdf import PdfReader
 from docx import Document
 
@@ -38,46 +41,47 @@ def extract_cv_text(uploaded_file):
 
 
 def _extract_json(response):
-    """
-    Robustly extract a JSON object from an LLM response.
-    Handles:
-      - raw JSON
-      - JSON wrapped in ```json ... ``` fences
-      - JSON followed/preceded by explanatory text
-      - multiple {...} blocks
-    """
     if not response or not response.strip():
         raise ValueError("AI returned an empty response.")
 
     text = response.strip()
 
-    # 1. Strip markdown code fences if present
-    text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
+    text = re.sub(
+        r"^```(?:json)?\s*",
+        "",
+        text,
+        flags=re.IGNORECASE
+    )
     text = re.sub(r"\s*```$", "", text)
 
-    # 2. Try direct parse first
     try:
         return json.loads(text)
     except json.JSONDecodeError:
         pass
 
-    # 3. Try every {...} block using raw_decode
     decoder = json.JSONDecoder()
     start = 0
+
     while True:
         idx = text.find("{", start)
+
         if idx == -1:
             break
+
         try:
             obj, _ = decoder.raw_decode(text[idx:])
+
             if isinstance(obj, dict):
                 return obj
+
         except json.JSONDecodeError:
             pass
+
         start = idx + 1
 
-    # 4. Last resort: slice first { to last }
-    first, last = text.find("{"), text.rfind("}")
+    first = text.find("{")
+    last = text.rfind("}")
+
     if first != -1 and last != -1 and last > first:
         try:
             return json.loads(text[first:last + 1])
@@ -89,14 +93,22 @@ def _extract_json(response):
     )
 
 
-
 def analyze_cv_and_requirements(cv_text, target_role):
+
     question = (
         f"What skills, qualifications, tools, and competencies "
         f"are required for a {target_role}?"
     )
 
+    # STEP 1: RAG retrieval
+    rag_start = time.perf_counter()
+
     career_context = rag_answer(question)
+
+    print(
+        f"[PERFORMANCE] RAG retrieval: "
+        f"{time.perf_counter() - rag_start:.2f}s"
+    )
 
     if isinstance(career_context, dict):
         found = career_context.get("found", False)
@@ -111,6 +123,7 @@ def analyze_cv_and_requirements(cv_text, target_role):
             "knowledge to identify typical role requirements."
         )
 
+    # STEP 2: Combined AI analysis
     messages = [
         {
             "role": "system",
@@ -143,10 +156,17 @@ Return ONLY valid JSON in this exact format:
         }
     ]
 
+    ai_start = time.perf_counter()
+
     response = chat(
         messages,
         temperature=0.0,
         max_tokens=1200
+    )
+
+    print(
+        f"[PERFORMANCE] Combined AI call: "
+        f"{time.perf_counter() - ai_start:.2f}s"
     )
 
     data = _extract_json(response)
@@ -163,81 +183,12 @@ Return ONLY valid JSON in this exact format:
     return current_skills, required_skills
 
 
-def generate_required_skills(target_role):
-    question = (
-        f"What skills, qualifications, tools, and competencies "
-        f"are required for a {target_role}?"
-    )
-
-    career_context = rag_answer(question)
-
-    if isinstance(career_context, dict):
-        found = career_context.get("found", False)
-        career_context = career_context.get("answer", "")
-    else:
-        found = bool(career_context)
-
-    if not found:
-        career_context = (
-            "No sufficiently relevant information was found "
-            "in the uploaded career documents. Use your general "
-            "professional knowledge to identify typical "
-            "requirements for this career."
-        )
-
-    messages = [
-        {
-            "role": "system",
-            "content": """
-You are a professional career guidance assistant.
-
-Identify the skills and competencies normally required
-for the specified career.
-
-Use the supplied career documents when relevant.
-If they do not contain enough information, use your
-general professional knowledge.
-
-Include relevant technical skills, practical skills,
-soft skills, tools and professional competencies.
-
-For teaching roles, consider lesson planning,
-classroom management, communication, assessment,
-subject knowledge and teaching methods where relevant.
-
-Do not assume every career requires programming.
-Avoid duplicates and irrelevant requirements.
-
-Return ONLY raw JSON, no markdown fences, no explanation:
-{"required_skills": ["Skill 1", "Skill 2"]}
-"""
-        },
-        {
-            "role": "user",
-            "content": (
-                f"Target role: {target_role}\n"
-                f"Career information:\n{career_context}"
-            )
-        }
-    ]
-
-    response = chat(
-        messages,
-        temperature=0.0,
-        max_tokens=700
-    )
-
-    skills = _extract_json(response).get("required_skills", [])
-
-    if not isinstance(skills, list) or not skills:
-        raise ValueError("Could not identify career requirements.")
-
-    return skills
-
-
 async def _compare_skills(current_skills, required_skills):
+
     async with stdio_client(get_server_params()) as (read, write):
+
         async with ClientSession(read, write) as session:
+
             await session.initialize()
 
             listed = await session.list_tools()
@@ -261,24 +212,35 @@ async def _compare_skills(current_skills, required_skills):
             return json.loads(format_tool_result(result))
 
 
-
 def analyze_cv_for_role(uploaded_file, target_role):
+
     if not target_role or not target_role.strip():
         raise ValueError("Please enter a target career role.")
 
+    # STEP 1: Extract CV text
     cv_text = extract_cv_text(uploaded_file)
 
+    # STEP 2: Extract and identify skills
     current_skills, required_skills = analyze_cv_and_requirements(
         cv_text,
         target_role.strip()
     )
 
+    # STEP 3: MCP skill-gap comparison
+    mcp_start = time.perf_counter()
+
     gap_analysis = _run_async(
         _compare_skills(current_skills, required_skills)
     )
 
+    print(
+        f"[PERFORMANCE] MCP comparison: "
+        f"{time.perf_counter() - mcp_start:.2f}s"
+    )
+
+    # STEP 4: Return results
     return {
-        "target_role": target_role,
+        "target_role": target_role.strip(),
         "extracted_skills": current_skills,
         "required_skills": required_skills,
         "matched_skills": gap_analysis["matched_skills"],
