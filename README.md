@@ -862,3 +862,28 @@ Baseline vs. Comparison Notes
 Baseline (5923b0d): n=9, accuracy=0.4444, answerable_accuracy=0.6667, refusal_accuracy=0.0, latency_p95_s=81.294.
 
 Compare against a second logged run in MLflow (product-evals) using the UI or scripts/run_eval.py.
+
+
+
+# Week 13: MLOps – Deployment, Evaluation & Monitoring
+
+## 1. CI/CD Pipeline: Red and Green Runs
+
+SkillPath AI uses GitHub Actions to automatically test and validate code changes whenever updates are pushed to the repository or a pull request is created.
+
+### Failed CI Run (Red)
+
+[CI Run #10 – Failed](https://github.com/msalishakhan023/skillpath-ai-assistant/actions/runs/51134391763)
+
+During the Lab 13 implementation process, the CI workflow encountered failures. These failures helped identify issues that needed to be corrected before the pipeline could pass successfully.
+
+### Successful CI Run (Green)
+
+[CI Run #15 – Passed](https://github.com/msalishakhan023/skillpath-ai-assistant/actions/runs/51357775535)
+
+After the necessary corrections, the CI pipeline completed successfully on commit `54a7385`. This commit includes the Docker health-check script and two Architecture Decision Records (ADRs).
+
+### Red/Green Validation
+
+The red and green runs demonstrate the CI pipeline's ability to detect problems and validate subsequent corrections. The final successful run confirms that the configured automated checks passed.
+
