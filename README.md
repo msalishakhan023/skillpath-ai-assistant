@@ -933,3 +933,50 @@ These results indicate that the tested security safeguards worked against the fi
 
 MLflow provided experiment tracking and helped compare model performance across runs. The results show that SkillPath AI maintained its baseline accuracy, while latency still requires optimisation. Further experiments are needed to demonstrate measurable improvements.
 
+### MLflow Experiment Tracking
+
+MLflow 3.16.1 was used to track and compare two evaluation runs under the `product-evals` experiment.
+
+Both runs evaluated the same nine questions using `scripts/run_eval.py` and were associated with Git commit `5923b0d`.
+
+**Evaluation comparison:**
+
+| Metric | Run 1 | Run 2 |
+|---|---:|---:|
+| Accuracy | 44.44% | 44.44% |
+| Answerable accuracy | 66.67% | 66.67% |
+| Refusal accuracy | 0% | 0% |
+| P95 latency | 85.091 s | 81.294 s |
+| Number of questions | 9 | 9 |
+
+**Comparison with Week 9:**
+
+The Week 9 baseline recorded 44.44% overall accuracy, 66.67% answerable accuracy and 81.294 seconds P95 latency.
+
+The Week 13 experiments maintained the same accuracy. Run 2 matched the baseline P95 latency, while Run 1 had higher latency. Therefore, no consistent performance improvement was demonstrated.
+
+**Experiment tracking observations:**
+
+- Both runs completed successfully.
+- MLflow recorded the evaluation metrics and parameters.
+- The model parameter was recorded as `unset`, indicating incomplete model metadata.
+- Further evaluation is needed to improve refusal accuracy and response latency.
+
+**Evidence:** MLflow experiment comparison, parallel coordinates visualization, runs list and individual run details.
+
+#### MLflow Dashboard Screenshots
+
+**1. Experiment comparison**
+
+![MLflow experiment comparison](docs/evidence/week13/mlflow/mlflow-comparison.png)
+
+**2. Run 1 details**
+
+![MLflow Run 1](docs/evidence/week13/mlflow/mlflow-run1.png)
+
+**3. Run 2 details**
+
+![MLflow Run 2](docs/evidence/week13/mlflow/mlflow-run2.png)
+
+Additional evidence, including the runs list and parallel coordinates visualization, is available in the `docs/evidence/week13/mlflow/` folder.
+
