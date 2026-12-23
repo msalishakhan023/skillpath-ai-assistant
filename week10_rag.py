@@ -359,7 +359,6 @@ the passages.
 Return valid JSON only, using this exact structure:
 {"answer": "<answer>", "citations": ["C1"], "found": true}
 """
------
 
 def retrieve_context(question, k=TOP_K):
     hits = hybrid_search(question, k)
