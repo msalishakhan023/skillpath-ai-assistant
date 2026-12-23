@@ -827,43 +827,6 @@ Recorded manually during testing (automated `feedback_log.csv` was not retrieved
    The application interface provides a clear confirmation step where the user can approve or cancel an action. This makes the process safer and more suitable for a web application than using terminal-based input().
 
 
-Project: SkillPath AI
-Model: openai/gpt-oss-120b
-AI Provider: Groq
-Development: Python and Jupyter Notebook
-Project Type: AI / LLM Application Prototype
-
-
-
-
-## MLOps Architecture & Reliability (Lab 13)
-
-```text
-User -> Streamlit UI (port 8501, non-root appuser)
-         |-> App / Retrieval Logic
-         |     |-> Primary LLM / Tool Call
-         |     |     |-- Success -> JSON Log (PII-scrubbed) -> Drift Monitor
-         |     |     +-- Timeout/Error -> Safe Fallback + Refusal Response
-         +-> Healthcheck (/ _stcore/health)
-
-Docker Layer Caching & Security
-requirements.txt is copied and installed before COPY --chown=appuser:appuser . . so dependency layers stay cached across code edits.
-
-Container runs as non-root appuser (uid 10001) with a HEALTHCHECK against Streamlit's health endpoint.
-
-Clean install (dev/test): pip install -r requirements-dev.txt (or pip install pytest pandas numpy scipy). Keep .env out of Git; use .env.example.
-
-Architecture Decision Records (ADRs)
-ADR-01 — SQLite + MLflow Tracking (mlflow.db): Chosen for zero-server local reproducibility so baseline (5923b0d) and comparison runs remain inspectable in Git/grading audits. Trade-off: concurrent multi-user writes are limited compared to Postgres.
-
-ADR-02 — Deterministic CI Baseline Gate: .github/workflows/ci.yml runs pytest -q plus a schema/metric gate on evals/baseline.json to block broken or unverified eval artifacts before merge.
-
-Baseline vs. Comparison Notes
-Baseline (5923b0d): n=9, accuracy=0.4444, answerable_accuracy=0.6667, refusal_accuracy=0.0, latency_p95_s=81.294.
-
-Compare against a second logged run in MLflow (product-evals) using the UI or scripts/run_eval.py.
-```
-
 # Week 13: MLOps – Deployment, Evaluation & Monitoring
 
 ## 1. CI/CD Pipeline: Red and Green Runs
@@ -1047,3 +1010,138 @@ in `docs/evidence/week13/`.
 **Docker build and export**
 
 ![Docker Build Export](docs/evidence/week13/docker-build-export.png)
+
+## MLOps Architecture & Reliability (Lab 13)
+
+### 1. System Architecture
+
+SkillPath AI uses a Streamlit-based interface connected to application logic, retrieval components and LLM-powered tools. Monitoring utilities support privacy-safe logging and input data drift detection.
+
+```text
+User
+  |
+  v
+Streamlit UI (Port 8501)
+  |
+  v
+Application Logic
+  |
+  +----> Retrieval / RAG
+  |
+  +----> LLM / MCP Tool Calls
+  |          |
+  |          +---- Success
+  |          |       |
+  |          |       v
+  |          |   Application Response
+  |          |
+  |          +---- Error / Timeout
+  |                  |
+  |                  v
+  |             Error Handling /
+  |             Safe Fallback
+  |
+  v
+Privacy-Safe JSON Logging
+  |
+  v
+Monitoring Utilities
+  |
+  +----> PII Redaction
+  |
+  +----> Data Drift Detection
+         (PSI and KS Test)
+
+Docker Health Check
+  |
+  v
+Streamlit Health Endpoint
+(/_stcore/health)
+```
+
+### 2. Docker Deployment and Container Security
+
+SkillPath AI is containerized using Docker with the `python:3.11-slim` base image.
+
+The Docker configuration includes:
+
+- A dedicated working directory (`/app`).
+- Python environment settings to prevent unnecessary bytecode files and enable unbuffered output.
+- Dependency installation through `requirements.txt`.
+- A non-root user named `appuser` with UID `10001` to improve container security.
+- Streamlit exposed on port `8501`.
+- A Docker health check that monitors the Streamlit health endpoint.
+
+The application runs as a non-root user rather than the default root user, following container security best practices.
+
+### 3. Docker Layer Caching
+
+The Dockerfile copies and installs `requirements.txt` before copying the application source code.
+
+This ordering allows Docker to reuse the dependency installation layer when application files change but dependencies remain unchanged.
+
+Build observations:
+
+- Docker image: `skillpath-ai:week13`
+- Image content size: 3.54 GB
+- Docker disk usage: 10.6 GB
+- Cached rebuilds: approximately 2.5–3.4 seconds
+- Additional build/export operation: 371.1 seconds
+
+The build logs showed reuse of cached Docker layers. The relatively large image size and build/export time identify opportunities for future optimisation, including dependency reduction and image-size improvements.
+
+### 4. Architecture Decision Records (ADRs)
+
+**ADR-01 — SQLite with MLflow Tracking**
+
+SQLite was selected as the local MLflow backend (`mlflow.db`) to support experiment tracking without requiring a separate database server.
+
+This provides a simple and reproducible setup for recording and inspecting evaluation runs. However, SQLite has limitations for concurrent multi-user workloads compared with a production database such as PostgreSQL.
+
+**ADR-02 — Deterministic CI Baseline Gate**
+
+A deterministic evaluation gate was added to `.github/workflows/ci.yml`.
+
+The workflow runs automated tests using `pytest -q` and validates the baseline evaluation file (`evals/baseline.json`).
+
+The gate checks that evaluation data exists and that the recorded accuracy value is within the valid range of 0 to 1.
+
+This helps prevent missing or invalid evaluation artifacts from passing the configured CI checks.
+
+### 5. Baseline vs. Comparison Notes
+
+The Week 9 baseline evaluation was recorded under Git commit `5923b0d`.
+
+| Metric | Baseline |
+|---|---:|
+| Number of questions | 9 |
+| Overall accuracy | 44.44% |
+| Answerable accuracy | 66.67% |
+| Refusal accuracy | 0% |
+| P95 latency | 81.294 seconds |
+
+The Week 13 MLflow experiments were compared against this baseline using the same nine-question evaluation set.
+
+The experiments maintained the same overall and answerable accuracy. However, response latency varied between runs, and no consistent performance improvement was demonstrated.
+
+Further improvements are needed in response latency, refusal handling and overall evaluation performance.
+
+### 6. Reliability and Future Improvements
+
+The Week 13 implementation establishes a foundation for deployment, automated validation, experiment tracking and monitoring.
+
+Future improvements include:
+
+- Reducing Docker image size through dependency optimisation.
+- Improving application response latency.
+- Increasing overall answer accuracy and refusal performance.
+- Adding more evaluation questions and security test cases.
+- Monitoring real application inputs over time to identify data drift.
+- Evaluating the application under realistic deployment and concurrent-user conditions.
+
+
+Project: SkillPath AI
+Model: openai/gpt-oss-120b
+AI Provider: Groq
+Development: Python and Jupyter Notebook
+Project Type: AI / LLM Application Prototype
